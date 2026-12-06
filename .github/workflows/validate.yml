@@ -1,0 +1,24 @@
+name: Validate Design Hub
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    # labeled/unlabeled rerun the protected-design diff guard when the
+    # allow-approved-edit label is added or removed.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: validate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    uses: zalmb8/project-design-hub-example/.github/workflows/validate-hub.yml@v0.1.0
+    with:
+      framework-repo: "zalmb8/project-design-hub-example"
+      framework-ref: "v0.1.0"

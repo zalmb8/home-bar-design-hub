@@ -1,0 +1,15 @@
+{
+  "package": "design-hub",
+  "version": "0.1.0",
+  "framework_repo": "zalmb8/project-design-hub-example",
+  "framework_ref": "v0.1.0",
+  "managed_files": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "CONTRIBUTING.md",
+    ".markdownlint.json",
+    ".github/PULL_REQUEST_TEMPLATE.md",
+    "skills/advisory-review.md",
+    "skills/story-breakdown.md"
+  ]
+}

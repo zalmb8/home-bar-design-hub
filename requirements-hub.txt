@@ -1,0 +1,4 @@
+# Pinned Project Design Hub CLI framework.
+# Upgrade by bumping the git ref below (and in .github/workflows/validate.yml), then run:
+#   pip install -r requirements-hub.txt && design-hub sync
+design-hub @ git+https://github.com/zalmb8/project-design-hub-example.git@v0.1.0
