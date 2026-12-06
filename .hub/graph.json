@@ -1,16 +1,259 @@
 {
   "entities": {
+    "ACT-001": {
+      "id": "ACT-001",
+      "type": "act",
+      "title": "Household Co-Host",
+      "altitude": "context",
+      "status": "draft",
+      "owner": "@zalmb8",
+      "updated": "2026-12-05",
+      "path": "design/01-context/actors/ACT-001-household-co-host.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "governed_by": [
+          "NFR-001"
+        ]
+      },
+      "reverse_links": {
+        "involved_in": [
+          "FLW-001",
+          "FLW-003"
+        ]
+      }
+    },
+    "ACT-002": {
+      "id": "ACT-002",
+      "type": "act",
+      "title": "Bar Guest",
+      "altitude": "context",
+      "status": "draft",
+      "owner": "@zalmb8",
+      "updated": "2026-12-05",
+      "path": "design/01-context/actors/ACT-002-bar-guest.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "governed_by": [
+          "NFR-001",
+          "NFR-002"
+        ]
+      },
+      "reverse_links": {
+        "involved_in": [
+          "FLW-002",
+          "FLW-003"
+        ]
+      }
+    },
+    "EXT-001": {
+      "id": "EXT-001",
+      "type": "ext",
+      "title": "Google Identity Provider",
+      "altitude": "context",
+      "status": "draft",
+      "owner": "@zalmb8",
+      "updated": "2026-12-05",
+      "path": "design/01-context/external-dependencies/EXT-001-google-identity-provider.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "governed_by": [
+          "NFR-001"
+        ]
+      },
+      "reverse_links": {
+        "consumed_by": [
+          "FLW-001",
+          "FLW-002"
+        ]
+      }
+    },
+    "FLW-001": {
+      "id": "FLW-001",
+      "type": "flw",
+      "title": "Curate Cocktails and On-Hand Inventory",
+      "altitude": "context",
+      "status": "draft",
+      "owner": "@zalmb8",
+      "updated": "2026-12-05",
+      "path": "design/01-context/flows/FLW-001-curate-cocktails-and-on-hand-inventory.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "consumes": [
+          "EXT-001"
+        ],
+        "involves": [
+          "ACT-001"
+        ],
+        "governed_by": [
+          "NFR-001",
+          "NFR-002",
+          "NFR-004"
+        ]
+      },
+      "reverse_links": {}
+    },
+    "FLW-002": {
+      "id": "FLW-002",
+      "type": "flw",
+      "title": "Browse Makeable Catalog and Submit Review",
+      "altitude": "context",
+      "status": "draft",
+      "owner": "@zalmb8",
+      "updated": "2026-12-05",
+      "path": "design/01-context/flows/FLW-002-browse-makeable-catalog-and-submit-review.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "consumes": [
+          "EXT-001"
+        ],
+        "involves": [
+          "ACT-002"
+        ],
+        "governed_by": [
+          "NFR-001",
+          "NFR-002"
+        ]
+      },
+      "reverse_links": {}
+    },
+    "FLW-003": {
+      "id": "FLW-003",
+      "type": "flw",
+      "title": "Run Promotion Mode Screen Display",
+      "altitude": "context",
+      "status": "draft",
+      "owner": "@zalmb8",
+      "updated": "2026-12-05",
+      "path": "design/01-context/flows/FLW-003-run-promotion-mode-screen-display.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "involves": [
+          "ACT-001",
+          "ACT-002"
+        ],
+        "governed_by": [
+          "NFR-001",
+          "NFR-002",
+          "NFR-003"
+        ]
+      },
+      "reverse_links": {}
+    },
+    "NFR-001": {
+      "id": "NFR-001",
+      "type": "nfr",
+      "title": "Authentication, Authorization, and Guest Privacy",
+      "altitude": "foundation",
+      "status": "draft",
+      "owner": "@zalmb8",
+      "updated": "2026-12-05",
+      "path": "design/00-foundations/guardrails/NFR-001-authentication-authorization-and-guest-privacy.md",
+      "links": {},
+      "reverse_links": {
+        "governs": [
+          "ACT-001",
+          "ACT-002",
+          "EXT-001",
+          "FLW-001",
+          "FLW-002",
+          "FLW-003",
+          "SYS-001"
+        ]
+      }
+    },
+    "NFR-002": {
+      "id": "NFR-002",
+      "type": "nfr",
+      "title": "Mobile-First Browsing and Cocktail Media Performance",
+      "altitude": "foundation",
+      "status": "draft",
+      "owner": "@zalmb8",
+      "updated": "2026-12-05",
+      "path": "design/00-foundations/guardrails/NFR-002-mobile-first-browsing-and-cocktail-media-performance.md",
+      "links": {},
+      "reverse_links": {
+        "governs": [
+          "ACT-002",
+          "FLW-001",
+          "FLW-002",
+          "FLW-003",
+          "SYS-001"
+        ]
+      }
+    },
+    "NFR-003": {
+      "id": "NFR-003",
+      "type": "nfr",
+      "title": "Promotion Mode Kiosk Resilience and Live Freshness",
+      "altitude": "foundation",
+      "status": "draft",
+      "owner": "@zalmb8",
+      "updated": "2026-12-05",
+      "path": "design/00-foundations/guardrails/NFR-003-promotion-mode-kiosk-resilience-and-live-freshness.md",
+      "links": {},
+      "reverse_links": {
+        "governs": [
+          "FLW-003",
+          "SYS-001"
+        ]
+      }
+    },
+    "NFR-004": {
+      "id": "NFR-004",
+      "type": "nfr",
+      "title": "Low-Cost Personal Hosting and Data Portability",
+      "altitude": "foundation",
+      "status": "draft",
+      "owner": "@zalmb8",
+      "updated": "2026-12-05",
+      "path": "design/00-foundations/guardrails/NFR-004-low-cost-personal-hosting-and-data-portability.md",
+      "links": {},
+      "reverse_links": {
+        "governs": [
+          "FLW-001",
+          "SYS-001"
+        ]
+      }
+    },
     "SYS-001": {
       "id": "SYS-001",
       "type": "sys",
-      "title": "Home Bar",
+      "title": "Home Bar System Context",
       "altitude": "context",
       "status": "draft",
       "owner": "@zalmb8",
       "updated": "2026-12-05",
       "path": "design/01-context/system-context.md",
-      "links": {},
-      "reverse_links": {}
+      "links": {
+        "governed_by": [
+          "NFR-001",
+          "NFR-002",
+          "NFR-003",
+          "NFR-004"
+        ]
+      },
+      "reverse_links": {
+        "children": [
+          "ACT-001",
+          "ACT-002",
+          "EXT-001",
+          "FLW-001",
+          "FLW-002",
+          "FLW-003"
+        ]
+      }
     }
   }
 }
