@@ -1,0 +1,36 @@
+---
+id: NFR-004
+type: nfr
+title: "Low-Cost Personal Hosting and Data Portability"
+altitude: foundation
+status: draft
+owner: "@zalmb8"
+updated: 2026-12-05
+links:
+  # verified_by: [VER-001]
+  # informed_by: [SPK-001, RFC-001, ASM-001]
+  # supersedes: NFR-000
+---
+
+# NFR-004: Low-Cost Personal Hosting and Data Portability
+
+## Rule Statement
+Because Home Bar serves a single household and its guests rather than commercial traffic, the system architecture must run comfortably within free or low-cost personal cloud tiers with minimal operational upkeep. All persisted Cocktail recipes, Canonical Ingredients, On-Hand Inventory, Reviews, and uploaded photos must remain portable and straightforward to back up or migrate without vendor lock-in.
+
+## Scope
+- Hosting topology, compute, database, and object/image storage selections (to be decided in `02-logical/` and `ADR`s).
+- Backup, export, and migration paths for structured data and Cocktail photos.
+
+## Measurable Thresholds
+| Metric / Condition | Required Target |
+| :--- | :--- |
+| Steady-state monthly hosting cost (personal household scale: `< 500` Cocktails, `< 50` concurrent party guests) | `$0–$15 / month` on standard personal/hobby cloud tiers |
+| Operational maintenance burden | Managed or single-command deployment; zero manual server patching required for routine use |
+| Data portability | Full structured data (Cocktails, Ingredients, Inventory, Reviews) and photo assets exportable in standard open formats (e.g., JSON/SQL dump + image files) |
+
+## Enforcement & Verification
+- Reviewed during `02-logical/` component and technology selection (`ADR`s must state expected personal-tier cost and export strategy).
+- Backup/export procedure documented and verified before production launch (future `VER-XXX`).
+
+## Exceptions
+- Optional custom domain registration fees are excluded from the hosting runtime cost target.
