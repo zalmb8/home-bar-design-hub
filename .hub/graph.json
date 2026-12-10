@@ -56,7 +56,7 @@
       "altitude": "context",
       "status": "draft",
       "owner": "@zalmb8",
-      "updated": "2026-12-05",
+      "updated": "2026-12-09",
       "path": "design/01-context/external-dependencies/EXT-001-google-identity-provider.md",
       "links": {
         "parent": [
@@ -133,7 +133,7 @@
       "altitude": "context",
       "status": "draft",
       "owner": "@zalmb8",
-      "updated": "2026-12-05",
+      "updated": "2026-12-09",
       "path": "design/01-context/flows/FLW-003-run-promotion-mode-screen-display.md",
       "links": {
         "parent": [
@@ -158,7 +158,7 @@
       "altitude": "foundation",
       "status": "draft",
       "owner": "@zalmb8",
-      "updated": "2026-12-05",
+      "updated": "2026-12-09",
       "path": "design/00-foundations/guardrails/NFR-001-authentication-authorization-and-guest-privacy.md",
       "links": {},
       "reverse_links": {
@@ -180,7 +180,7 @@
       "altitude": "foundation",
       "status": "draft",
       "owner": "@zalmb8",
-      "updated": "2026-12-05",
+      "updated": "2026-12-09",
       "path": "design/00-foundations/guardrails/NFR-002-mobile-first-browsing-and-cocktail-media-performance.md",
       "links": {},
       "reverse_links": {
@@ -200,7 +200,7 @@
       "altitude": "foundation",
       "status": "draft",
       "owner": "@zalmb8",
-      "updated": "2026-12-05",
+      "updated": "2026-12-09",
       "path": "design/00-foundations/guardrails/NFR-003-promotion-mode-kiosk-resilience-and-live-freshness.md",
       "links": {},
       "reverse_links": {

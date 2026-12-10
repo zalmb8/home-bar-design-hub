@@ -20,8 +20,8 @@ links:
 # FLW-001: Curate Cocktails and On-Hand Inventory
 
 ## Trigger & Outcome
-- **Trigger:** A Household Co-Host (`ACT-001`) creates/edits a Cocktail (uploading photos, specifying structured Recipe Items with optional pinned Stocked Bottles, steps, and tags), manages Stocked Bottles and optional notes under a Canonical Ingredient, toggles `In Stock` / `Out of Stock` status on a Canonical Ingredient or Stocked Bottle, or moderates a guest Review.
-- **Happy-Path Outcome:** The Cocktail, optimized photos, Recipe Items, Stocked Bottles, or updated inventory state are persisted; derived Canonical Ingredient availability and Makeable eligibility across the Catalog Viewer and Promotion Mode update automatically without manual recalculation.
+- **Trigger:** A Household Co-Host (`ACT-001`) creates/edits a Cocktail (uploading standardized cocktail photos, specifying normalized Recipe Items with optional pinned Stocked Bottles, original preparation steps, optional source/attribution, and tags), manages Stocked Bottles and optional notes under a Canonical Ingredient, toggles `In Stock` / `Out of Stock` status on a Canonical Ingredient or Stocked Bottle, manages Guest Access (generating an expiring Invite Link or rotating the House Code), or moderates a guest Review.
+- **Happy-Path Outcome:** The Cocktail, optimized gated photos, Recipe Items, Stocked Bottles, or updated inventory state are persisted (automatically refreshing derived Canonical Ingredient availability and Makeable eligibility across the Catalog Viewer and Promotion Mode); generated Invite Links expire cleanly after 24 hours, and rotating the House Code immediately bumps the access epoch to revoke all prior Guest Passes, Invite Links, and Rolling QR Tokens without signing out Co-Hosts.
 
 ## Sequence Diagram
 ```mermaid
@@ -33,18 +33,22 @@ sequenceDiagram
     Sys->>Google: OAuth / OIDC authentication request
     Google-->>Sys: Verified identity claims (sub, email, name, picture)
     Sys->>Sys: Verify email against Co-Host allowlist
-    Sys-->>Host: Grant Co-Host session
+    Sys-->>Host: Grant Co-Host session (bypasses Guest Access gate)
     Host->>Sys: Save Cocktail + upload photos + link Canonical Ingredients (optional pinned Stocked Bottle)
-    Sys->>Sys: Validate & optimize photos; validate bottle-ingredient match; persist Cocktail & Recipe Items
+    Sys->>Sys: Validate & optimize photos for gated delivery; validate bottle-ingredient match; persist Cocktail & Recipe Items
     Sys-->>Host: Confirm Cocktail saved with Makeable status
     Host->>Sys: Add/edit Stocked Bottle (with optional note) or toggle In Stock / Out of Stock
     Sys->>Sys: Update On-Hand Inventory (derive parent stock if bottles exist) & recompute Makeable set
     Sys-->>Host: Confirm updated Makeable Cocktails & available bottles
+    Host->>Sys: Generate 24h Invite Link or rotate House Code
+    Sys->>Sys: Mint expiring Invite Link or increment access epoch (revoking old Guest Passes & tokens)
+    Sys-->>Host: Return Invite Link or confirm new active House Code
 ```
 
 ## Data Movement & Trust Boundaries
-- Co-Host authentication relies on server-side verification of `EXT-001` identity claims against the configured Co-Host allowlist before authorizing any write (`NFR-001`).
-- Uploaded Cocktail photos cross the untrusted client boundary and must be MIME-validated, size-bounded, and transformed into web-optimized variants before public delivery (`NFR-002`).
+- Co-Host authentication relies on server-side verification of `EXT-001` identity claims against the configured Co-Host allowlist before authorizing any write (`NFR-001`); authenticated Co-Hosts automatically bypass the Guest Access gate.
+- Uploaded Cocktail photos (standardized cocktail photography, no people) cross the untrusted client boundary and must be MIME-validated, size-bounded, transformed into web-optimized variants, and stored behind gated media delivery (`NFR-001`, `NFR-002`).
+- House Code rotation atomically replaces the active code and increments the server-side access epoch so all prior Guest Passes, Invite Links, and Rolling QR Tokens fail verification immediately (`NFR-001`).
 - All persisted recipe and media records remain structured for clean backup/export (`NFR-004`).
 
 ## Failure Paths
