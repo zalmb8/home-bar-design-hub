@@ -5,7 +5,7 @@ title: "Home Bar System Context"
 altitude: context
 status: draft
 owner: "@zalmb8"
-updated: 2026-12-05
+updated: 2026-12-09
 links:
   governed_by: [NFR-001, NFR-002, NFR-003, NFR-004]
   # verified_by: [VER-001]
@@ -21,9 +21,9 @@ links:
 ## System Boundaries
 **In Scope:**
 
-- **Cocktail Library Management:** Creating, editing, and organizing Cocktails with a multi-photo gallery (including one Hero Photo), structured Recipe Items (Canonical Ingredient, quantity/unit, required vs. optional flag), free-form preparation steps/notes, and discovery tags (base spirit, flavor profile).
-- **Canonical Ingredient Catalog & On-Hand Inventory:** Maintaining categorized Canonical Ingredients with binary `In Stock` / `Out of Stock` toggles that dynamically compute which Cocktails are **Makeable**.
-- **Public Catalog Viewer:** Mobile-first, no-login browsing that defaults to **Makeable** Cocktails, supports toggling to all Cocktails (highlighting missing required ingredients), and provides filtering/search by spirit, flavor profile, or keyword.
+- **Cocktail Library Management:** Creating, editing, and organizing Cocktails with a multi-photo gallery (including one Hero Photo), structured Recipe Items (Canonical Ingredient, optional pinned Stocked Bottle, quantity/unit, required vs. optional flag), free-form preparation steps/notes, and discovery tags (base spirit, flavor profile).
+- **Canonical Ingredient Catalog, Stocked Bottles & On-Hand Inventory:** Maintaining categorized Canonical Ingredients with optional **Stocked Bottles** (brand name, binary `In Stock` / `Out of Stock` toggle, and optional short note for preferences/allergies) that dynamically compute which Cocktails are **Makeable**.
+- **Public Catalog Viewer:** Mobile-first, no-login browsing that defaults to **Makeable** Cocktails, supports toggling to all Cocktails (highlighting missing required ingredients or pinned bottles), displays currently in-stock **Stocked Bottles** alongside generic recipe ingredients on Cocktail detail views, and provides filtering/search by spirit, flavor profile, brand name, or keyword.
 - **Guest Reviews & Moderation:** Google Sign-In (`EXT-001`) for Bar Guests to submit and update one 1–5 star Review (half-stars optional) and optional comment per Cocktail, showing reviewer Google name and avatar; immediate publication with Co-Host hide/delete moderation.
 - **Promotion Mode Display:** Unattended full-screen TV/tablet view rotating eligible Cocktails (defaulting to **Makeable** with optional Co-Host pin/exclude overrides), featuring Hero Photos, aggregate ratings, **High-Rater Comments** (4+ star reviews with reviewer avatar & name), and a scannable QR code to open the catalog or rate on a phone.
 - **Co-Host Administration:** Multi-admin household management gated by an allowlist of Google accounts.
@@ -31,7 +31,7 @@ links:
 **Out of Scope:**
 
 - **Multi-Tenant / Public Bar Hosting:** No self-serve signup for other households or separate bar tenants.
-- **Granular Bottle-Level Inventory & Ordering:** No ounce-level depletion tracking, brand-specific bottle sub-inventories, automatic substitution graphs, or shopping-cart / POS ordering workflows.
+- **Bottle Volume Depletion & Ordering:** No ounce-level volume/depletion tracking, automatic ingredient substitution graphs, or shopping-cart / POS ordering workflows.
 - **Guest-Uploaded Photos or Social Feeds:** Guests submit star ratings and text comments only; no guest photo uploads, follower graphs, or threaded social discussions.
 - **Native Mobile Apps:** Delivered as a responsive web application rather than iOS/Android binaries.
 

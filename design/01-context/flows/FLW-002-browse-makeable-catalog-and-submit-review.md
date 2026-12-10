@@ -5,7 +5,7 @@ title: "Browse Makeable Catalog and Submit Review"
 altitude: context
 status: draft
 owner: "@zalmb8"
-updated: 2026-12-05
+updated: 2026-12-09
 links:
   parent: [SYS-001]
   involves: [ACT-002]
@@ -21,7 +21,7 @@ links:
 
 ## Trigger & Outcome
 - **Trigger:** A Bar Guest (`ACT-002`) opens the Home Bar URL or scans a Promotion Mode QR code on their phone to see what cocktails can be made and optionally rate a drink they tasted.
-- **Happy-Path Outcome:** The guest immediately sees **Makeable** Cocktails (with optional toggle to view all Cocktails and missing required ingredients), filters/opens a Cocktail's recipe and photos, signs in via Google (`EXT-001`), and submits or updates their 1–5 star Review and optional comment—immediately visible with their Google display name and avatar.
+- **Happy-Path Outcome:** The guest immediately sees **Makeable** Cocktails (with optional toggle to view all Cocktails and missing required ingredients or pinned bottles), searches/filters by spirit, flavor profile, or in-stock brand name, opens a Cocktail's recipe to view photos and currently available **Stocked Bottles** (and optional notes) for each ingredient, signs in via Google (`EXT-001`), and submits or updates their 1–5 star Review and optional comment—immediately visible with their Google display name and avatar.
 
 ## Sequence Diagram
 ```mermaid
@@ -31,9 +31,9 @@ sequenceDiagram
     participant Google as EXT-001: Google Identity Provider
     Guest->>Sys: Open Catalog Viewer or scan Cocktail QR code
     Sys-->>Guest: Render Makeable Cocktails (optimized thumbnails, ratings, filters)
-    Guest->>Sys: Filter by spirit/flavor or toggle "Show All Cocktails"
-    Sys-->>Guest: Display matching Cocktails (highlighting missing required ingredients)
-    Guest->>Sys: Open Cocktail detail & click "Rate / Review"
+    Guest->>Sys: Filter by spirit/flavor/brand or toggle "Show All Cocktails"
+    Sys-->>Guest: Display matching Cocktails (highlighting missing required ingredients or pinned bottles)
+    Guest->>Sys: Open Cocktail detail (view recipe + available Stocked Bottles & notes) & click "Rate / Review"
     Sys->>Google: OAuth / OIDC sign-in redirect
     Google-->>Sys: Verified identity (sub, name, picture)
     Sys-->>Guest: Authenticated guest session (returns to Cocktail detail)
@@ -43,7 +43,7 @@ sequenceDiagram
 ```
 
 ## Data Movement & Trust Boundaries
-- Catalog browsing and Cocktail detail reads cross no authentication boundary and return only public Cocktail, ingredient availability, and non-hidden Review data (`NFR-001`).
+- Catalog browsing and Cocktail detail reads cross no authentication boundary and return only public Cocktail, ingredient/Stocked Bottle availability, and non-hidden Review data (`NFR-001`).
 - Review submission requires an authenticated Google session (`EXT-001`); only the reviewer's Google display name and profile avatar URL are exposed publicly (never email addresses or tokens).
 - Comment text crosses from untrusted user input into public display and must be safely sanitized/escaped to prevent XSS and bounded in length.
 

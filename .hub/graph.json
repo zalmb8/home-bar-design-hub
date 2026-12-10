@@ -7,7 +7,7 @@
       "altitude": "context",
       "status": "draft",
       "owner": "@zalmb8",
-      "updated": "2026-12-05",
+      "updated": "2026-12-09",
       "path": "design/01-context/actors/ACT-001-household-co-host.md",
       "links": {
         "parent": [
@@ -31,7 +31,7 @@
       "altitude": "context",
       "status": "draft",
       "owner": "@zalmb8",
-      "updated": "2026-12-05",
+      "updated": "2026-12-09",
       "path": "design/01-context/actors/ACT-002-bar-guest.md",
       "links": {
         "parent": [
@@ -80,7 +80,7 @@
       "altitude": "context",
       "status": "draft",
       "owner": "@zalmb8",
-      "updated": "2026-12-05",
+      "updated": "2026-12-09",
       "path": "design/01-context/flows/FLW-001-curate-cocktails-and-on-hand-inventory.md",
       "links": {
         "parent": [
@@ -107,7 +107,7 @@
       "altitude": "context",
       "status": "draft",
       "owner": "@zalmb8",
-      "updated": "2026-12-05",
+      "updated": "2026-12-09",
       "path": "design/01-context/flows/FLW-002-browse-makeable-catalog-and-submit-review.md",
       "links": {
         "parent": [
@@ -234,7 +234,7 @@
       "altitude": "context",
       "status": "draft",
       "owner": "@zalmb8",
-      "updated": "2026-12-05",
+      "updated": "2026-12-09",
       "path": "design/01-context/system-context.md",
       "links": {
         "governed_by": [
