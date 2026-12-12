@@ -3,7 +3,7 @@ id: FLW-002
 type: flw
 title: "Browse Makeable Catalog and Submit Review"
 altitude: context
-status: draft
+status: approved
 owner: "@zalmb8"
 updated: 2026-12-12
 links:

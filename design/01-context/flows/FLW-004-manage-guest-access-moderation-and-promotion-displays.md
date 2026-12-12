@@ -3,7 +3,7 @@ id: FLW-004
 type: flw
 title: "Manage Guest Access, Moderation, and Promotion Displays"
 altitude: context
-status: draft
+status: approved
 owner: "@zalmb8"
 updated: 2026-12-12
 links:

@@ -3,7 +3,7 @@ id: FLW-003
 type: flw
 title: "Run Promotion Mode Screen Display"
 altitude: context
-status: draft
+status: approved
 owner: "@zalmb8"
 updated: 2026-12-12
 links:

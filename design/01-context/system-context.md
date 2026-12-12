@@ -3,7 +3,7 @@ id: SYS-001
 type: sys
 title: "Home Bar System Context"
 altitude: context
-status: draft
+status: approved
 owner: "@zalmb8"
 updated: 2026-12-12
 links:

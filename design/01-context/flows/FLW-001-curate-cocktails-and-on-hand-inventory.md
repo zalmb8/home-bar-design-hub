@@ -3,7 +3,7 @@ id: FLW-001
 type: flw
 title: "Curate Cocktails and On-Hand Inventory"
 altitude: context
-status: draft
+status: approved
 owner: "@zalmb8"
 updated: 2026-12-12
 links:

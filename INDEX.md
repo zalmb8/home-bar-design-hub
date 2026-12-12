@@ -17,14 +17,14 @@ Total entities: **14**
 
 | ID | Type | Title | Status | Owner | Links | Reverse Links |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| [ACT-001](design/01-context/actors/ACT-001-household-co-host.md) | `act` | Household Co-Host | `draft` | @zalmb8 | parent: SYS-001; governed_by: NFR-001, NFR-002 | affected_by: REV-001, REV-002; involved_in: FLW-001, FLW-002, FLW-003, FLW-004 |
-| [ACT-002](design/01-context/actors/ACT-002-bar-guest.md) | `act` | Bar Guest | `draft` | @zalmb8 | parent: SYS-001; governed_by: NFR-001, NFR-002 | affected_by: REV-001, REV-002; involved_in: FLW-002, FLW-003 |
-| [EXT-001](design/01-context/external-dependencies/EXT-001-google-identity-provider.md) | `ext` | Google Identity Provider | `draft` | @zalmb8 | parent: SYS-001; governed_by: NFR-001 | affected_by: REV-001, REV-002; consumed_by: FLW-001, FLW-002, FLW-004 |
-| [FLW-001](design/01-context/flows/FLW-001-curate-cocktails-and-on-hand-inventory.md) | `flw` | Curate Cocktails and On-Hand Inventory | `draft` | @zalmb8 | parent: SYS-001; consumes: EXT-001; involves: ACT-001; governed_by: NFR-001, NFR-002, NFR-003, NFR-004 | affected_by: REV-001, REV-002 |
-| [FLW-002](design/01-context/flows/FLW-002-browse-makeable-catalog-and-submit-review.md) | `flw` | Browse Makeable Catalog and Submit Review | `draft` | @zalmb8 | parent: SYS-001; consumes: EXT-001; involves: ACT-001, ACT-002; governed_by: NFR-001, NFR-002, NFR-003, NFR-004 | affected_by: REV-001, REV-002 |
-| [FLW-003](design/01-context/flows/FLW-003-run-promotion-mode-screen-display.md) | `flw` | Run Promotion Mode Screen Display | `draft` | @zalmb8 | parent: SYS-001; involves: ACT-001, ACT-002; governed_by: NFR-001, NFR-002, NFR-003 | affected_by: REV-001, REV-002 |
-| [FLW-004](design/01-context/flows/FLW-004-manage-guest-access-moderation-and-promotion-displays.md) | `flw` | Manage Guest Access, Moderation, and Promotion Displays | `draft` | @zalmb8 | parent: SYS-001; consumes: EXT-001; involves: ACT-001; governed_by: NFR-001, NFR-002, NFR-003, NFR-004 | affected_by: REV-002 |
-| [SYS-001](design/01-context/system-context.md) | `sys` | Home Bar System Context | `draft` | @zalmb8 | governed_by: NFR-001, NFR-002, NFR-003, NFR-004 | affected_by: REV-001, REV-002; children: ACT-001, ACT-002, EXT-001, FLW-001, FLW-002, FLW-003, FLW-004 |
+| [ACT-001](design/01-context/actors/ACT-001-household-co-host.md) | `act` | Household Co-Host | `approved` | @zalmb8 | parent: SYS-001; governed_by: NFR-001, NFR-002 | affected_by: REV-001, REV-002; involved_in: FLW-001, FLW-002, FLW-003, FLW-004 |
+| [ACT-002](design/01-context/actors/ACT-002-bar-guest.md) | `act` | Bar Guest | `approved` | @zalmb8 | parent: SYS-001; governed_by: NFR-001, NFR-002 | affected_by: REV-001, REV-002; involved_in: FLW-002, FLW-003 |
+| [EXT-001](design/01-context/external-dependencies/EXT-001-google-identity-provider.md) | `ext` | Google Identity Provider | `approved` | @zalmb8 | parent: SYS-001; governed_by: NFR-001 | affected_by: REV-001, REV-002; consumed_by: FLW-001, FLW-002, FLW-004 |
+| [FLW-001](design/01-context/flows/FLW-001-curate-cocktails-and-on-hand-inventory.md) | `flw` | Curate Cocktails and On-Hand Inventory | `approved` | @zalmb8 | parent: SYS-001; consumes: EXT-001; involves: ACT-001; governed_by: NFR-001, NFR-002, NFR-003, NFR-004 | affected_by: REV-001, REV-002 |
+| [FLW-002](design/01-context/flows/FLW-002-browse-makeable-catalog-and-submit-review.md) | `flw` | Browse Makeable Catalog and Submit Review | `approved` | @zalmb8 | parent: SYS-001; consumes: EXT-001; involves: ACT-001, ACT-002; governed_by: NFR-001, NFR-002, NFR-003, NFR-004 | affected_by: REV-001, REV-002 |
+| [FLW-003](design/01-context/flows/FLW-003-run-promotion-mode-screen-display.md) | `flw` | Run Promotion Mode Screen Display | `approved` | @zalmb8 | parent: SYS-001; involves: ACT-001, ACT-002; governed_by: NFR-001, NFR-002, NFR-003 | affected_by: REV-001, REV-002 |
+| [FLW-004](design/01-context/flows/FLW-004-manage-guest-access-moderation-and-promotion-displays.md) | `flw` | Manage Guest Access, Moderation, and Promotion Displays | `approved` | @zalmb8 | parent: SYS-001; consumes: EXT-001; involves: ACT-001; governed_by: NFR-001, NFR-002, NFR-003, NFR-004 | affected_by: REV-002 |
+| [SYS-001](design/01-context/system-context.md) | `sys` | Home Bar System Context | `approved` | @zalmb8 | governed_by: NFR-001, NFR-002, NFR-003, NFR-004 | affected_by: REV-001, REV-002; children: ACT-001, ACT-002, EXT-001, FLW-001, FLW-002, FLW-003, FLW-004 |
 
 ## 1,000' Logical
 

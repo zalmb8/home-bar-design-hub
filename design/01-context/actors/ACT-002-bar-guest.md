@@ -3,7 +3,7 @@ id: ACT-002
 type: act
 title: "Bar Guest"
 altitude: context
-status: draft
+status: approved
 owner: "@zalmb8"
 updated: 2026-12-12
 links:

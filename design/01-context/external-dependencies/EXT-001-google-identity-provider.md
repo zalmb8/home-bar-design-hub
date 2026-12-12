@@ -3,7 +3,7 @@ id: EXT-001
 type: ext
 title: "Google Identity Provider"
 altitude: context
-status: draft
+status: approved
 owner: "@zalmb8"
 updated: 2026-12-12
 links:
