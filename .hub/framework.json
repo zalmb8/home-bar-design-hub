@@ -1,8 +1,8 @@
 {
   "package": "design-hub",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "framework_repo": "zalmb8/project-design-hub-example",
-  "framework_ref": "v0.1.0",
+  "framework_ref": "v0.2.0",
   "managed_files": [
     "AGENTS.md",
     "CLAUDE.md",

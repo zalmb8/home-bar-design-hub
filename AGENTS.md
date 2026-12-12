@@ -69,6 +69,7 @@ Do **not** scan or read the entire `design/` tree. Navigate by ID and typed link
    * The target entity
    * Its `parent` and `00-foundations/` guardrails (`NFR`, `glossary.md`)
    * Any directly linked `CTR`, `DOM`, or `ADR` files
+   * Upstream `resolved` `REV`s, to carry their **Deferred to Lower Altitude** (`[D#]`) items into the new review: for a `context` target, every `foundation` `REV`; for a `logical` target, those affecting its `parent` plus every `context` `REV`; for an `execution` target, those affecting its parent `EPC` and `implements` targets (for a `VER`, the `EPC`'s `implements` targets and any entity linking to it via `verified_by`)
 
 ---
 

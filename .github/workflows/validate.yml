@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   validate:
-    uses: zalmb8/project-design-hub-example/.github/workflows/validate-hub.yml@v0.1.0
+    uses: zalmb8/project-design-hub-example/.github/workflows/validate-hub.yml@v0.2.0
     with:
       framework-repo: "zalmb8/project-design-hub-example"
-      framework-ref: "v0.1.0"
+      framework-ref: "v0.2.0"
