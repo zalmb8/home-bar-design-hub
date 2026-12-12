@@ -3,9 +3,9 @@ id: EXT-001
 type: ext
 title: "Google Identity Provider"
 altitude: context
-status: draft
+status: approved
 owner: "@zalmb8"
-updated: 2026-12-09
+updated: 2026-12-12
 links:
   parent: [SYS-001]
   governed_by: [NFR-001]
@@ -26,11 +26,12 @@ Google OAuth 2.0 / OpenID Connect identity service used by Home Bar to authentic
 - **Environment Parity:** Separate OAuth redirect URIs (or separate client IDs) configured for local development vs. deployed production URL.
 
 ## Operational Constraints
+- **OAuth Consent Screen Mode:** Publish the Google OAuth consent screen to **Production** (requesting only the non-sensitive `openid`, `profile`, and `email` scopes, which require no Google app verification) so invited guests do not hit Testing mode's 100-user cap or 7-day token expiration.
 - **Rate Limits / Quotas:** Standard Google OAuth login quotas far exceed personal household traffic (`< 50` concurrent guests).
 - **SLA / Availability:** High-availability public identity service; external dependency for initiating new sign-in sessions.
-- **Data Residency / PII Notes:** Home Bar requests only basic identity claims (`sub`, `name`, `picture`, `email`). The `email` claim is used solely on the server for Co-Host allowlist matching and is never exposed in Catalog, Review, or Promotion Mode responses (`NFR-001`).
+- **Data Residency / PII Notes:** Home Bar requests only basic identity claims (`sub`, `name`, `picture`, `email`). The `picture` image is copied into Home Bar at each sign-in and served from there, so Google's image servers are contacted only during sign-in. The `email` claim is used solely on the server for Co-Host allowlist matching (and only when Google marks it verified) and is never exposed in Catalog, Review, or Promotion Mode responses (`NFR-001`).
 
 ## Failure & Degradation Strategy
-- **Read paths remain unaffected:** Guest-gated Catalog Viewer browsing (for visitors with a valid Guest Pass) and already-authenticated Promotion Mode displays continue operating normally even if Google OAuth endpoints are temporarily unreachable.
+- **Read paths remain unaffected:** Guest-gated Catalog Viewer browsing (for visitors with a valid Guest Pass) and paired Promotion Mode displays holding an active **Promotion Display Session** continue operating normally even if Google OAuth endpoints are temporarily unreachable (reviewer avatars are served from Home Bar's own copies).
 - **Sign-in degradation:** If Google sign-in fails or times out, surface a clear non-destructive message prompting the guest to retry without losing read access; existing valid application sessions remain active until expiration.
-- **Avatar fallback:** If a reviewer's Google profile image URL fails to load on a client device or TV screen, render a clean initials fallback badge rather than a broken image icon.
+- **Avatar fallback:** If Home Bar could not copy a reviewer's Google profile image at sign-in (or the user has none), render a clean initials fallback badge rather than a broken image icon.

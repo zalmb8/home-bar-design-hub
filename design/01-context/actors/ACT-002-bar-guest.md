@@ -3,9 +3,9 @@ id: ACT-002
 type: act
 title: "Bar Guest"
 altitude: context
-status: draft
+status: approved
 owner: "@zalmb8"
-updated: 2026-12-09
+updated: 2026-12-12
 links:
   parent: [SYS-001]
   governed_by: [NFR-001, NFR-002]
@@ -27,17 +27,18 @@ An invited friend, family member, or visitor enjoying drinks at the home bar (or
 
 ## Capabilities & Permissions
 - **Can:**
-  - Redeem a valid Promotion Mode **Rolling QR Token**, Co-Host **Invite Link**, or manual **House Code** to receive a 24-hour `HttpOnly` **Guest Pass**.
+  - Redeem a valid Promotion Mode **Rolling QR Token**, Co-Host **Invite Link**, or manual **House Code** to receive a 24-hour **Guest Pass** (`NFR-001`).
   - Browse the gated Catalog Viewer (defaulting to Makeable Cocktails, with a toggle to view all Cocktails and missing required ingredients) without signing into Google while holding a valid Guest Pass.
   - View gated Cocktail photos, recipes, ingredients (including currently in-stock Stocked Bottles and notes), aggregate ratings, and guest Reviews while holding a valid Guest Pass.
-  - Sign in via Google Identity (`EXT-001`) while holding a valid Guest Pass to submit, update, or delete their own Review (1–5 stars + optional comment) for any Cocktail.
+  - Sign in via Google Identity (`EXT-001`) while holding a valid Guest Pass to submit, update, or delete their own Review (`1.0–5.0` stars in `0.5`-star increments + optional comment) for any Cocktail—whether currently Makeable or viewed via "Show All Cocktails."
 - **Cannot:**
-  - Access any Cocktail data, gated Cocktail Photos, or Reviews without an active Guest Pass (or after the 24-hour Guest Pass expires or the House Code is rotated).
+  - Access any Cocktail data, gated Cocktail Photos, or Reviews without an active Guest Pass (including after signing into Google with a non-allowlisted account from the locked gate screen, after the 24-hour Guest Pass expires, or after a House Code rotation—though an existing Google identity session may remain intact so unlocking a fresh Guest Pass seamlessly restores Review capability without repeating Google sign-in).
   - Submit or modify Reviews without both an active Guest Pass and Google authentication.
   - Upload photos (guest photo uploads are out of scope).
   - Create, edit, or delete Cocktails, photos, Canonical Ingredients, Stocked Bottles, or On-Hand Inventory.
-  - Edit, hide, or delete another user's Review.
-  - Access Co-Host administrative controls, House Code rotation, or Promotion Mode curation overrides.
+  - Edit, hide, or delete another user's Review, or un-hide their own Review after a Household Co-Host has hidden it (editing a hidden Review keeps it `hidden`, and deleting it removes its rating and comment but not the hide, so a later Review on that Cocktail starts `hidden`).
+  - Access Co-Host administrative controls, House Code rotation, Promotion Mode curation overrides, or display pairing and revocation.
+  - Open Promotion Mode or mint Rolling QR Tokens with a Guest Pass (only a paired Promotion Display Session can), so a Guest Pass cannot be renewed remotely.
 
 ## Primary Interaction Channels
 - Mobile web browser (typically reached by scanning an auto-unlocking Promotion Mode QR code or tapping a shared Invite Link over cellular or Wi-Fi; manual House Code entry as fallback).

@@ -50,6 +50,7 @@ Every design tier (`context`, `logical`, `execution`) should pass an advisory re
 
 1. Create a `REV` targeting the design entity (or an `RFC` or `ADR`): `make new TYPE=rev TITLE="Review CMP-001 Pass 1" TARGET=CMP-001`. Its `altitude` is taken from the target.
 2. Record findings in the body under **Blockers**, **Gaps & Inconsistencies**, and **Suggestions**, and set `verdict` in frontmatter (`approved` | `changes_requested` | `blocked`). Link any `QST` or `ADR` the review spawned via `informed_by`.
+   - **Altitude filter:** A valid question whose answer belongs to a lower altitude (a data invariant, state transition, validation rule, UI behavior, setting precedence, or interface/query semantics raised against a `context` or `foundation` entity, for example) goes under **Deferred to Lower Altitude** (`[D#]`), naming the entity type one altitude down that must answer it (from `context`, a `CMP`, `CTR`, or `DOM`). Deferred items never affect the verdict, and the later review of that lower-altitude entity carries them forward (`skills/advisory-review.md`).
 3. Keep `status: open` while findings remain unaddressed.
    - **CI Gate (`blocking_reviews`):** Any `REV` with `status: open` and `verdict: changes_requested` or `blocked` keeps its `affects` targets from being `approved`, `ready`, `active`, `in_progress`, `done`, or `accepted`.
 4. Once all blockers are resolved (or spun off into `QST`/`ADR` items), set the review's `status: resolved`.
