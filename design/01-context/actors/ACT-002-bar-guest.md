@@ -5,13 +5,13 @@ title: "Bar Guest"
 altitude: context
 status: approved
 owner: "@zalmb8"
-updated: 2026-12-12
+updated: 2026-12-14
 links:
   parent: [SYS-001]
   governed_by: [NFR-001, NFR-002]
+  informed_by: [RFC-001]
   # verified_by: [VER-001]
   # blocked_by: [QST-001]
-  # informed_by: [SPK-001, RFC-001, ASM-001]
   # supersedes: ACT-000
 ---
 
@@ -37,7 +37,7 @@ An invited friend, family member, or visitor enjoying drinks at the home bar (or
   - Upload photos (guest photo uploads are out of scope).
   - Create, edit, or delete Cocktails, photos, Canonical Ingredients, Stocked Bottles, or On-Hand Inventory.
   - Edit, hide, or delete another user's Review, or un-hide their own Review after a Household Co-Host has hidden it (editing a hidden Review keeps it `hidden`, and deleting it removes its rating and comment but not the hide, so a later Review on that Cocktail starts `hidden`).
-  - Access Co-Host administrative controls, House Code rotation, Promotion Mode curation overrides, or display pairing and revocation.
+  - Access Co-Host administrative controls, House Code rotation, API Token management, Promotion Mode curation overrides, or display pairing and revocation.
   - Open Promotion Mode or mint Rolling QR Tokens with a Guest Pass (only a paired Promotion Display Session can), so a Guest Pass cannot be renewed remotely.
 
 ## Primary Interaction Channels
