@@ -101,6 +101,54 @@
         ]
       }
     },
+    "ADR-001": {
+      "id": "ADR-001",
+      "type": "adr",
+      "title": "Tech Stack, Hosting Topology, and Data Portability Strategy",
+      "altitude": "logical",
+      "status": "open",
+      "owner": "@zalmb8",
+      "updated": "2026-12-14",
+      "path": "design/governance/decisions/ADR-001-tech-stack-hosting-topology-and-data-portability-strategy.md",
+      "links": {},
+      "reverse_links": {}
+    },
+    "ADR-002": {
+      "id": "ADR-002",
+      "type": "adr",
+      "title": "Authentication, Session Lifetimes, and API Token Architecture",
+      "altitude": "logical",
+      "status": "open",
+      "owner": "@zalmb8",
+      "updated": "2026-12-14",
+      "path": "design/governance/decisions/ADR-002-authentication-session-lifetimes-and-api-token-architecture.md",
+      "links": {},
+      "reverse_links": {}
+    },
+    "ADR-003": {
+      "id": "ADR-003",
+      "type": "adr",
+      "title": "Media Storage, Image Processing Pipeline, and Gated Delivery",
+      "altitude": "logical",
+      "status": "open",
+      "owner": "@zalmb8",
+      "updated": "2026-12-14",
+      "path": "design/governance/decisions/ADR-003-media-storage-image-processing-pipeline-and-gated-delivery.md",
+      "links": {},
+      "reverse_links": {}
+    },
+    "ADR-004": {
+      "id": "ADR-004",
+      "type": "adr",
+      "title": "API Conventions, Error Taxonomy, and Promotion Mode Sync Strategy",
+      "altitude": "logical",
+      "status": "open",
+      "owner": "@zalmb8",
+      "updated": "2026-12-14",
+      "path": "design/governance/decisions/ADR-004-api-conventions-error-taxonomy-and-promotion-mode-sync-strategy.md",
+      "links": {},
+      "reverse_links": {}
+    },
     "EXT-001": {
       "id": "EXT-001",
       "type": "ext",
