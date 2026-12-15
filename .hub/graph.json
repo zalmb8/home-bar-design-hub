@@ -7,7 +7,7 @@
       "altitude": "context",
       "status": "approved",
       "owner": "@zalmb8",
-      "updated": "2026-12-12",
+      "updated": "2026-12-14",
       "path": "design/01-context/actors/ACT-001-household-co-host.md",
       "links": {
         "parent": [
@@ -16,12 +16,17 @@
         "governed_by": [
           "NFR-001",
           "NFR-002"
+        ],
+        "informed_by": [
+          "RFC-001"
         ]
       },
       "reverse_links": {
         "affected_by": [
           "REV-001",
-          "REV-002"
+          "REV-002",
+          "REV-004",
+          "RFC-001"
         ],
         "involved_in": [
           "FLW-001",
@@ -38,7 +43,7 @@
       "altitude": "context",
       "status": "approved",
       "owner": "@zalmb8",
-      "updated": "2026-12-12",
+      "updated": "2026-12-14",
       "path": "design/01-context/actors/ACT-002-bar-guest.md",
       "links": {
         "parent": [
@@ -47,16 +52,52 @@
         "governed_by": [
           "NFR-001",
           "NFR-002"
+        ],
+        "informed_by": [
+          "RFC-001"
         ]
       },
       "reverse_links": {
         "affected_by": [
           "REV-001",
-          "REV-002"
+          "REV-002",
+          "REV-004",
+          "RFC-001"
         ],
         "involved_in": [
           "FLW-002",
           "FLW-003"
+        ]
+      }
+    },
+    "ACT-003": {
+      "id": "ACT-003",
+      "type": "act",
+      "title": "API Client",
+      "altitude": "context",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-14",
+      "path": "design/01-context/actors/ACT-003-api-client.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "governed_by": [
+          "NFR-001",
+          "NFR-002",
+          "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-004"
+        ],
+        "involved_in": [
+          "FLW-005"
         ]
       }
     },
@@ -67,7 +108,7 @@
       "altitude": "context",
       "status": "approved",
       "owner": "@zalmb8",
-      "updated": "2026-12-12",
+      "updated": "2026-12-14",
       "path": "design/01-context/external-dependencies/EXT-001-google-identity-provider.md",
       "links": {
         "parent": [
@@ -75,12 +116,17 @@
         ],
         "governed_by": [
           "NFR-001"
+        ],
+        "informed_by": [
+          "RFC-001"
         ]
       },
       "reverse_links": {
         "affected_by": [
           "REV-001",
-          "REV-002"
+          "REV-002",
+          "REV-004",
+          "RFC-001"
         ],
         "consumed_by": [
           "FLW-001",
@@ -96,7 +142,7 @@
       "altitude": "context",
       "status": "approved",
       "owner": "@zalmb8",
-      "updated": "2026-12-12",
+      "updated": "2026-12-14",
       "path": "design/01-context/flows/FLW-001-curate-cocktails-and-on-hand-inventory.md",
       "links": {
         "parent": [
@@ -113,12 +159,17 @@
           "NFR-002",
           "NFR-003",
           "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
         ]
       },
       "reverse_links": {
         "affected_by": [
           "REV-001",
-          "REV-002"
+          "REV-002",
+          "REV-004",
+          "RFC-001"
         ]
       }
     },
@@ -129,7 +180,7 @@
       "altitude": "context",
       "status": "approved",
       "owner": "@zalmb8",
-      "updated": "2026-12-12",
+      "updated": "2026-12-14",
       "path": "design/01-context/flows/FLW-002-browse-makeable-catalog-and-submit-review.md",
       "links": {
         "parent": [
@@ -147,12 +198,17 @@
           "NFR-002",
           "NFR-003",
           "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
         ]
       },
       "reverse_links": {
         "affected_by": [
           "REV-001",
-          "REV-002"
+          "REV-002",
+          "REV-004",
+          "RFC-001"
         ]
       }
     },
@@ -163,7 +219,7 @@
       "altitude": "context",
       "status": "approved",
       "owner": "@zalmb8",
-      "updated": "2026-12-12",
+      "updated": "2026-12-14",
       "path": "design/01-context/flows/FLW-003-run-promotion-mode-screen-display.md",
       "links": {
         "parent": [
@@ -177,12 +233,17 @@
           "NFR-001",
           "NFR-002",
           "NFR-003"
+        ],
+        "informed_by": [
+          "RFC-001"
         ]
       },
       "reverse_links": {
         "affected_by": [
           "REV-001",
-          "REV-002"
+          "REV-002",
+          "REV-004",
+          "RFC-001"
         ]
       }
     },
@@ -193,7 +254,7 @@
       "altitude": "context",
       "status": "approved",
       "owner": "@zalmb8",
-      "updated": "2026-12-12",
+      "updated": "2026-12-14",
       "path": "design/01-context/flows/FLW-004-manage-guest-access-moderation-and-promotion-displays.md",
       "links": {
         "parent": [
@@ -210,11 +271,48 @@
           "NFR-002",
           "NFR-003",
           "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
         ]
       },
       "reverse_links": {
         "affected_by": [
-          "REV-002"
+          "REV-002",
+          "REV-004",
+          "RFC-001"
+        ]
+      }
+    },
+    "FLW-005": {
+      "id": "FLW-005",
+      "type": "flw",
+      "title": "Access Home Bar via Programmatic API",
+      "altitude": "context",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-14",
+      "path": "design/01-context/flows/FLW-005-access-home-bar-via-programmatic-api.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "involves": [
+          "ACT-003"
+        ],
+        "governed_by": [
+          "NFR-001",
+          "NFR-002",
+          "NFR-003",
+          "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-004"
         ]
       }
     },
@@ -225,18 +323,28 @@
       "altitude": "foundation",
       "status": "active",
       "owner": "@zalmb8",
-      "updated": "2026-12-12",
+      "updated": "2026-12-14",
       "path": "design/00-foundations/guardrails/NFR-001-authentication-authorization-and-guest-privacy.md",
-      "links": {},
+      "links": {
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
       "reverse_links": {
+        "affected_by": [
+          "REV-003",
+          "RFC-001"
+        ],
         "governs": [
           "ACT-001",
           "ACT-002",
+          "ACT-003",
           "EXT-001",
           "FLW-001",
           "FLW-002",
           "FLW-003",
           "FLW-004",
+          "FLW-005",
           "SYS-001"
         ]
       }
@@ -248,17 +356,27 @@
       "altitude": "foundation",
       "status": "active",
       "owner": "@zalmb8",
-      "updated": "2026-12-09",
+      "updated": "2026-12-14",
       "path": "design/00-foundations/guardrails/NFR-002-mobile-first-browsing-and-cocktail-media-performance.md",
-      "links": {},
+      "links": {
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
       "reverse_links": {
+        "affected_by": [
+          "REV-003",
+          "RFC-001"
+        ],
         "governs": [
           "ACT-001",
           "ACT-002",
+          "ACT-003",
           "FLW-001",
           "FLW-002",
           "FLW-003",
           "FLW-004",
+          "FLW-005",
           "SYS-001"
         ]
       }
@@ -279,6 +397,7 @@
           "FLW-002",
           "FLW-003",
           "FLW-004",
+          "FLW-005",
           "SYS-001"
         ]
       }
@@ -290,14 +409,24 @@
       "altitude": "foundation",
       "status": "active",
       "owner": "@zalmb8",
-      "updated": "2026-12-12",
+      "updated": "2026-12-14",
       "path": "design/00-foundations/guardrails/NFR-004-low-cost-personal-hosting-and-data-portability.md",
-      "links": {},
+      "links": {
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
       "reverse_links": {
+        "affected_by": [
+          "REV-003",
+          "RFC-001"
+        ],
         "governs": [
+          "ACT-003",
           "FLW-001",
           "FLW-002",
           "FLW-004",
+          "FLW-005",
           "SYS-001"
         ]
       }
@@ -349,6 +478,101 @@
       "reverse_links": {},
       "verdict": "approved"
     },
+    "REV-003": {
+      "id": "REV-003",
+      "type": "rev",
+      "title": "Review Programmatic API Foundations Amendments",
+      "altitude": "foundation",
+      "status": "resolved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-14",
+      "path": "design/governance/reviews/REV-003-review-programmatic-api-foundations-amendments.md",
+      "links": {
+        "affects": [
+          "NFR-001",
+          "NFR-002",
+          "NFR-004",
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "approved"
+    },
+    "REV-004": {
+      "id": "REV-004",
+      "type": "rev",
+      "title": "Review Programmatic API 10,000ft Context Amendments",
+      "altitude": "context",
+      "status": "resolved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-14",
+      "path": "design/governance/reviews/REV-004-review-programmatic-api-10-000ft-context-amendments.md",
+      "links": {
+        "informed_by": [
+          "RFC-001"
+        ],
+        "affects": [
+          "ACT-001",
+          "ACT-002",
+          "ACT-003",
+          "EXT-001",
+          "FLW-001",
+          "FLW-002",
+          "FLW-003",
+          "FLW-004",
+          "FLW-005",
+          "SYS-001"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "approved"
+    },
+    "RFC-001": {
+      "id": "RFC-001",
+      "type": "rfc",
+      "title": "Programmatic API and API Client Access",
+      "altitude": "foundation",
+      "status": "accepted",
+      "owner": "@zalmb8",
+      "updated": "2026-12-14",
+      "path": "design/governance/proposals/RFC-001-programmatic-api-and-api-client-access.md",
+      "links": {
+        "affects": [
+          "ACT-001",
+          "ACT-002",
+          "EXT-001",
+          "FLW-001",
+          "FLW-002",
+          "FLW-003",
+          "FLW-004",
+          "NFR-001",
+          "NFR-002",
+          "NFR-004",
+          "SYS-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-003"
+        ],
+        "informs": [
+          "ACT-001",
+          "ACT-002",
+          "ACT-003",
+          "EXT-001",
+          "FLW-001",
+          "FLW-002",
+          "FLW-003",
+          "FLW-004",
+          "FLW-005",
+          "NFR-001",
+          "NFR-002",
+          "NFR-004",
+          "REV-004",
+          "SYS-001"
+        ]
+      }
+    },
     "SYS-001": {
       "id": "SYS-001",
       "type": "sys",
@@ -356,7 +580,7 @@
       "altitude": "context",
       "status": "approved",
       "owner": "@zalmb8",
-      "updated": "2026-12-12",
+      "updated": "2026-12-14",
       "path": "design/01-context/system-context.md",
       "links": {
         "governed_by": [
@@ -364,21 +588,28 @@
           "NFR-002",
           "NFR-003",
           "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
         ]
       },
       "reverse_links": {
         "affected_by": [
           "REV-001",
-          "REV-002"
+          "REV-002",
+          "REV-004",
+          "RFC-001"
         ],
         "children": [
           "ACT-001",
           "ACT-002",
+          "ACT-003",
           "EXT-001",
           "FLW-001",
           "FLW-002",
           "FLW-003",
-          "FLW-004"
+          "FLW-004",
+          "FLW-005"
         ]
       }
     }

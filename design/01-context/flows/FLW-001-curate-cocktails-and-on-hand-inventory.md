@@ -5,22 +5,22 @@ title: "Curate Cocktails and On-Hand Inventory"
 altitude: context
 status: approved
 owner: "@zalmb8"
-updated: 2026-12-12
+updated: 2026-12-14
 links:
   parent: [SYS-001]
   involves: [ACT-001]
   consumes: [EXT-001]
   governed_by: [NFR-001, NFR-002, NFR-003, NFR-004]
+  informed_by: [RFC-001]
   # verified_by: [VER-001]
   # blocked_by: [QST-001]
-  # informed_by: [SPK-001, RFC-001, ASM-001]
   # supersedes: FLW-000
 ---
 
 # FLW-001: Curate Cocktails and On-Hand Inventory
 
 ## Trigger & Outcome
-- **Trigger:** A Household Co-Host (`ACT-001`) creates or edits a Cocktail (uploading standardized cocktail photos, specifying normalized Recipe Items with optional pinned Stocked Bottles, original preparation steps, optional source/attribution, and tags), manages Stocked Bottles and optional notes under a Canonical Ingredient, or toggles `In Stock` / `Out of Stock` status on a Canonical Ingredient or Stocked Bottle. *(Guest Access, Review moderation, Promotion Mode curation, and display pairing are handled in `FLW-004`.)*
+- **Trigger:** A Household Co-Host (`ACT-001`) creates or edits a Cocktail (uploading standardized cocktail photos, specifying normalized Recipe Items with optional pinned Stocked Bottles, original preparation steps, optional source/attribution, and tags), manages Stocked Bottles and optional notes under a Canonical Ingredient, or toggles `In Stock` / `Out of Stock` status on a Canonical Ingredient or Stocked Bottle. *(Guest Access, Review moderation, Promotion Mode curation, display pairing, and API Token management are handled in `FLW-004`; programmatic curation by `API Clients` is handled in `FLW-005`.)*
 - **Happy-Path Outcome:** The Cocktail, web-optimized gated photos, Recipe Items, Stocked Bottles, or updated On-Hand Inventory state are persisted, immediately updating derived Canonical Ingredient availability and Makeable status for the Catalog Viewer (`FLW-002`) and propagating to paired Promotion Mode displays within 60 seconds (`FLW-003`, `NFR-003`).
 
 ## Sequence Diagram

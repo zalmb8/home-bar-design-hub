@@ -5,10 +5,10 @@ title: "Low-Cost Personal Hosting and Data Portability"
 altitude: foundation
 status: active
 owner: "@zalmb8"
-updated: 2026-12-12
+updated: 2026-12-14
 links:
+  informed_by: [RFC-001]
   # verified_by: [VER-001]
-  # informed_by: [SPK-001, RFC-001, ASM-001]
   # supersedes: NFR-000
 ---
 
@@ -26,7 +26,7 @@ Because Home Bar serves a single household and its guests rather than commercial
 | :--- | :--- |
 | Steady-state monthly hosting cost (personal household scale: `< 500` Cocktails, `< 50` concurrent party guests) | `$0–$15 / month` on standard personal/hobby cloud tiers |
 | Operational maintenance burden | Managed or single-command deployment; zero manual server patching required for routine use |
-| Data portability | Full structured data (Cocktails, Canonical Ingredients, Stocked Bottles, On-Hand Inventory, Promotion Mode Settings (pin/exclude overrides and rotation defaults), Reviews) and photo assets exportable in standard open formats (e.g., JSON/SQL dump + image files), excluding ephemeral secrets/tokens (House Code secrets, OAuth tokens, active Promotion Display Session credentials) |
+| Data portability | Full structured data (Cocktails, Canonical Ingredients, Stocked Bottles, On-Hand Inventory, Promotion Mode Settings (pin/exclude overrides and rotation defaults), Reviews) and photo assets exportable in standard open formats (e.g., JSON/SQL dump + image files), excluding ephemeral secrets/tokens (House Code secrets, OAuth tokens, active Promotion Display Session credentials, API Token secrets/hashes) |
 
 ## Enforcement & Verification
 - Reviewed during `02-logical/` component and technology selection (`ADR`s must state expected personal-tier cost and export strategy).
