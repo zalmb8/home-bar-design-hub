@@ -71,7 +71,7 @@ Home Bar adopts **Option A**: a **containerized full-stack TypeScript web monoli
 
 ### 1. Application Runtime & Full-Stack Web/UI Framework
 
-- **Runtime:** **Node.js 22 LTS** running **TypeScript** (`strict` mode) inside a minimal multi-stage OCI container (`node:22-slim` with `libvips` runtime libs for `sharp`).
+- **Runtime:** **Node.js 22 LTS** running **TypeScript** (`strict` mode) inside a minimal multi-stage OCI container (`node:22-slim` with `libvips` + `libheif` runtime libs for `sharp` HEIC/HEIF decoding per `ADR-003`, allocated `>= 512 MB` RAM).
 - **Full-Stack Framework:** **Next.js (App Router, `output: "standalone"`)** with **React 19** and **Tailwind CSS** (mobile-first utility styling targeting `360px`+ viewports with zero horizontal scroll per `NFR-002`).
   - **Catalog Viewer (`CMP-002`) & Co-Host Admin UI (`CMP-001`–`CMP-005`):** Server-rendered via React Server Components (RSC) for minimal client JS bundles and `< 2.0s` 4G mobile LCP (`NFR-002`), hydrated selectively for interactive filters, inventory toggles, photo uploaders, and Review forms.
   - **Promotion Mode Display Client (`CMP-004`):** Dedicated minimal client route inside the same monolith, guarded strictly for **Promotion Display Sessions**, using bounded timer management and explicit image preload/release to maintain flat browser memory over `>= 8 hours` (`NFR-003`). Exact check-in polling and 12-hour offline cache mechanics are governed by `ADR-004`.
@@ -93,7 +93,7 @@ Home Bar adopts **Option A**: a **containerized full-stack TypeScript web monoli
 ### 3. Private Object / Blob Storage Tier
 
 - **Service:** **Cloudflare R2** configured as a **strictly private bucket** (public `r2.dev` subdomain disabled; zero anonymous bucket policies), accessed via standard S3-compatible API (`@aws-sdk/client-s3`).
-- **Stored Assets:** Household-uploaded **Cocktail Photos** (originals/masters plus web-optimized thumbnail and display derivatives) and **Home Bar-held** copies of Google **User Profile** avatars (`NFR-001`, `NFR-002`).
+- **Stored Assets:** Household-uploaded **Cocktail Photo** stripped WebP derivatives (`cocktails/{cocktail_id}/{photo_id}/{variant}.webp` for `thumb`/`detail`/`display`, discarding raw EXIF-bearing originals at upload per `ADR-003`) and **Home Bar-held** copies of Google **User Profile** avatars (`avatars/{user_id}/{avatar_hash16}.webp`, `NFR-001`, `NFR-002`).
 - **`ADR-003` Compatibility:** Standard S3 private bucket semantics support either app-proxied streaming (with `Cache-Control: private` and server-side auth verification on every fetch) or short-lived presigned S3 GET URLs—allowing `ADR-003` to lock the exact gated delivery and derivative pipeline without changing storage providers.
 - **Portability:** Because R2 speaks standard S3, migrating to AWS S3, Backblaze B2, or self-hosted MinIO requires only updating `S3_ENDPOINT`, `S3_BUCKET`, and credentials.
 
@@ -118,7 +118,7 @@ flowchart LR
 - **Deployment Workflow (`NFR-004`):**
   - Primary deploy: **GitHub push-to-deploy** on `main` (automated CI tests → Railway builds Dockerfile → runs `drizzle-kit migrate` release command → zero-downtime health-checked swap on `/api/health`).
   - Manual / emergency single-command deploy: **`railway up`** (or `railway variables set ...` for instant configuration rollouts).
-  - **Deployment Configuration Controls (`NFR-001`):** Sensitive runtime configuration—`COHOST_ALLOWLIST_EMAILS`, Google OAuth client secrets, session/token signing keys, and deployment-level emergency kill-switch variables ("sign out all Co-Hosts" and "revoke all API tokens" per `ADR-002`)—lives in Railway project environment variables (never in Git, never editable in-app). Updating an environment variable triggers an automatic managed redeploy with zero server patching.
+  - **Deployment Configuration Controls (`NFR-001`):** Sensitive runtime configuration—`COHOST_ALLOWLIST`, Google OAuth client secrets, `APP_SIGNING_SECRET`, and deployment-level emergency kill-switch variables (`COHOST_SESSION_GENERATION` and `API_TOKEN_GENERATION` per `ADR-002`)—lives in Railway project environment variables (never in Git, never editable in-app). Updating an environment variable triggers an automatic managed redeploy with zero server patching.
   - **Portability Fallback:** Because the implementation repository ships a standard `Dockerfile` and `docker-compose.yml` (local dev parity), the entire topology can be re-hosted on Fly.io, Render, or a household server in minutes.
 
 ### 5. Itemized Steady-State Monthly Cost Estimate (`NFR-004`)
@@ -152,16 +152,16 @@ home-bar-backup-YYYY-MM-DDTHH-MM-SSZ.tar.gz
 ├── manifest.json          # Schema version ("home-bar-export/v1"), UTC timestamp, counts, SHA-256 checksums
 ├── data.json              # UTF-8 structured JSON of all portable domain entities
 └── media/
-    ├── photos/            # Canonical/master Cocktail Photo files (<cocktail-id>/<photo-id>.<ext>)
-    └── avatars/           # Home Bar-held reviewer avatar copies (<profile-id>.<ext>)
+    ├── cocktails/         # Stripped WebP Cocktail Photo derivatives (<cocktail-id>/<photo-id>/<variant>.webp)
+    └── avatars/           # Home Bar-held reviewer avatar copies (<user-id>/<avatar-hash16>.webp)
 ```
 
 - **Included in `data.json` (allowlisted explicit projection — never a blind `SELECT *`):**
-  - **Cocktails** (names, descriptions, original household steps/notes, attribution, discovery tags, timestamps) and **Cocktail Photo** metadata (ordering, `Hero Photo` flag, relative file paths).
+  - **Cocktails** (names, descriptions, original household steps/notes, attribution, discovery tags, timestamps) and **Cocktail Photo** metadata (ordering, `Hero Photo` flag, derivative dimensions, relative file paths).
   - **Canonical Ingredients**, **Stocked Bottles** (brand names, notes), **On-Hand Inventory** (`In Stock` / `Out of Stock` flags), and **Recipe Items** (quantities, units, prep notes, required/optional flags, optional pinned Stocked Bottle references).
   - **Promotion Mode Settings** (pin overrides, exclude overrides, and rotation defaults: slide duration and in-slide comment rotation).
   - **Reviews** (`1.0–5.0` star ratings, optional comments, timestamps, `visible`/`hidden` visibility flags, reviewer opaque internal ID, Google display name, relative avatar path) plus retained per-(author, Cocktail) moderation hide records so soft-hide invariants survive restore (`NFR-001`).
-- **Media Files:** Archives store canonical master **Cocktail Photos** (thumbnails and display variants are deterministic derivatives regenerated cleanly on restore, avoiding archive bloat) and **Home Bar-held** reviewer avatar copies (never external Google URLs).
+- **Media Files:** Archives mirror `ADR-003`'s exact stripped WebP object-storage layout (`media/cocktails/...` and `media/avatars/...`, zero raw EXIF/GPS originals and zero external Google URLs).
 
 #### Database & Object-Store Escape Hatch (Secondary — Operator CLI)
 
@@ -201,7 +201,7 @@ Both export paths **strictly exclude**:
 - **Follow-up Actions:**
   - Register the separate implementation repository in `.hub/project.yaml` before Phase 1.5 scaffolding so Wave 2 `CMP`s can declare `repos: [...]`.
   - Add `governed_by: [ADR-001]` to all five Wave 2 logical components:
-    - **`CMP-001`** (*Access, Identity & Pairing*) — single-origin auth middleware, PostgreSQL epoch/session/token-hash persistence, and Railway deployment env-var configuration (`COHOST_ALLOWLIST_EMAILS`, emergency kill switches).
+    - **`CMP-001`** (*Access, Identity & Pairing*) — single-origin auth middleware, PostgreSQL epoch/session/token-hash persistence, and Railway deployment env-var configuration (`COHOST_ALLOWLIST`, `COHOST_SESSION_GENERATION`, `API_TOKEN_GENERATION`).
     - **`CMP-002`** (*Catalog & Inventory*) — Next.js App Router mobile-first SSR Catalog Viewer (`360px`+, `< 2.0s` LCP), Co-Host curation UI, PostgreSQL relational/search queries, and `/api/v1/*` Route Handlers.
     - **`CMP-003`** (*Reviews & Moderation*) — guest Review UI, Co-Host moderation UI, PostgreSQL transactional Review + retained-hide persistence, and `/api/v1/*` Route Handlers.
     - **`CMP-004`** (*Promotion Mode Engine & Display Client*) — unattended display client route inside the monolith backed by always-on compute/PostgreSQL for `<= 60s` check-ins (`NFR-003`).

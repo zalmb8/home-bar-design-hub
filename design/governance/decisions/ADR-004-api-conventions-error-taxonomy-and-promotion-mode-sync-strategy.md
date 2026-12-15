@@ -44,7 +44,7 @@ Without a single cross-cutting ADR locking shared wire conventions, error semant
 
 ### 2. Invite Link TTL Validation (`REV-004 [D4]`)
 
-1. **Option A — Strict Rejection (`422 Unprocessable Entity` when `ttlSeconds > 604800` or `< 60`):**
+1. **Option A — Strict Rejection (`422 Unprocessable Entity` when `ttlSeconds > 604800` or `< 3600`):**
    - *Pros:* Explicit contract; AI agents and Co-Host UIs learn the `NFR-001` `7-day` ceiling immediately rather than assuming a longer requested TTL succeeded.
    - *Cons:* Callers sending out-of-range values must handle a `422` and re-request within bounds.
 2. **Option B — Silent Clamping to `7 days`:**
@@ -127,8 +127,8 @@ We adopt **Option A across all four decision areas**: versioned `/api/v1/` `came
 - The schema contains strictly static interface definitions (endpoints, `camelCase` schemas, security schemes, scope requirements, error codes, and hard-blocked API Token notes)—never live household data or secrets.
 
 #### 1.6 Invite Link TTL Validation Rule (`REV-004 [D4]`)
-- Invite Link creation (`CTR-002`) accepts an optional integer **`ttlSeconds`** defaulting to **`86400`** (`24 hours`), with allowed range **`60` to `604800`** (`1 minute` to `7 days`, matching `NFR-001`).
-- **Strict rejection (no clamping):** Any request with `ttlSeconds < 60` or `ttlSeconds > 604800` MUST be rejected with **`422 Unprocessable Entity`** (`code: "VALIDATION_ERROR"`) and structured `details.fields` reporting `min: 60` and `max: 604800`.
+- Invite Link creation (`CTR-002`) accepts an optional integer **`ttlSeconds`** defaulting to **`86400`** (`24 hours`), with allowed range **`3600` to `604800`** (`1 hour` to `7 days`, matching `NFR-001` and `ADR-002`).
+- **Strict rejection (no clamping):** Any request with `ttlSeconds < 3600` or `ttlSeconds > 604800` MUST be rejected with **`422 Unprocessable Entity`** (`code: "VALIDATION_ERROR"`) and structured `details.fields` reporting `min: 3600` and `max: 604800`.
 
 #### 1.7 HTTP Method Semantics, Idempotency, and Retryability
 - **`GET` / `HEAD`:** Safe and idempotent (aside from throttled `last_used_at` / `last_check_in_at` metadata updates).
@@ -253,7 +253,7 @@ To prevent read-heavy programmatic API traffic or continuous 30-second TV pollin
   - The database update uses a restart-safe conditional guard (`WHERE id = :id AND (last_used_at IS NULL OR last_used_at < :nowMinus5m)`) executed as a non-blocking post-auth best-effort update so transient DB write-lock contention never fails an otherwise valid read request.
   - This caps token tracking at `<= 12` writes/hour per active token while keeping `FLW-004`'s Co-Host audit view accurate to within 5 minutes.
 - **Promotion Display Session `last_check_in_at` (15-minute throttle):**
-  - Displays poll every `30 seconds` (`2,880` requests/day/screen). Because idle expiry is `30 days` (`NFR-001`) and offline cutoff is `12 hours` (`NFR-003`), the server persists `promotion_displays.last_check_in_at` immediately on first check-in after pairing and thereafter **at most once every `15 minutes` (`900 seconds`)** using the same conditional `WHERE` guard—reducing display writes by `30x` (`<= 96` writes/day per screen).
+  - Displays poll every `30 seconds` (`2,880` requests/day/screen). Because idle expiry is `30 days` (`NFR-001`) and offline cutoff is `12 hours` (`NFR-003`), the server persists `promotion_display_sessions.last_check_in_at` immediately on first check-in after pairing and thereafter **at most once every `15 minutes` (`900 seconds`)** using the same conditional `WHERE` guard—reducing display writes by `30x` (`<= 96` writes/day per screen).
 - **Zero-delay revocation invariant:** Revocation and expiry checks NEVER rely on throttled timestamps; every request validates active session/token status against authoritative state (or immediately invalidated cache on revoke), preserving `0` accepted requests after revocation (`NFR-001`).
 
 ---
@@ -267,7 +267,7 @@ To prevent read-heavy programmatic API traffic or continuous 30-second TV pollin
   - The server computes `ETag` deterministically from the assembled Promotion Deck (ordered eligible slide IDs, Hero Photo derivative versions, aggregate ratings, eligible High-Rater Comments, Promotion Mode rotation settings, active `accessEpoch`, and current Rolling QR Token rotation bucket).
   - When unchanged, the server responds with **`304 Not Modified`** (empty body). Both `200 OK` and `304 Not Modified` count as a successful **Check-In** and reset the client's offline timer.
 - **Rolling QR Token refresh cadence & TV clock-drift protection:**
-  - Within the `30–60 minute` TTL window locked by `ADR-002`, the server rotates a display's Rolling QR Token bucket once remaining TTL drops below **50%** (e.g., rotating every 15–30 minutes so active slides always carry ample remaining validity across brief Wi-Fi drops), and rotates **immediately** whenever `accessEpoch` increments from a House Code rotation (`NFR-003`).
+  - Using `ADR-002`'s concrete **`45-minute` (`2700s`) Rolling QR Token TTL** (within `NFR-001`/`NFR-003`'s `30–60 minute` band), the server rotates a display's Rolling QR Token bucket once remaining TTL drops below **50%** (`~22.5 minutes`, keeping active slides well-buffered across brief Wi-Fi drops), and rotates **immediately** whenever `accessEpoch` increments from a House Code rotation (`NFR-003`).
   - Every `200 OK` deck response includes both **`serverTime`** and **`qrTokenExpiresAt`** (ISO-8601 UTC). The display client computes `remainingMs = Date.parse(qrTokenExpiresAt) - Date.parse(serverTime)` at check-in and tracks expiry using a **monotonic elapsed clock** (`performance.now()`, anchored against persisted `lastSuccessfulCheckInAt` across browser reloads), preventing broken QR expiry logic on smart TVs with drifted system clocks.
 
 #### 4.2 Bounded Exponential Backoff on Transient Failures
