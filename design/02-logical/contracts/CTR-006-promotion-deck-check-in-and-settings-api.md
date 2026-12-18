@@ -15,34 +15,264 @@ links:
 # CTR-006: Promotion Deck, Check-In, and Settings API
 
 ## Overview
-<!-- Purpose of this interface, producer/consumer roles, and transport protocol (REST, gRPC, Event, etc.). -->
+
+`CTR-006` defines the `/api/v1/promotion/*` HTTP JSON interface exposed by `CMP-004` (*Promotion Mode Engine and Display Client*) for:
+
+1. **Unattended Display Check-In & Promotion Deck Delivery (`GET /api/v1/promotion/deck`):** Conditional `ETag` / `304 Not Modified` polling exclusively for paired **Promotion Display Sessions** (`hb_display`), minting `45-minute` **Rolling QR Tokens** (`ADR-002`, `ADR-004`, `NFR-003`).
+2. **Co-Host Live Deck Preview (`GET /api/v1/promotion/preview`):** Read-only preview of eligible slide order and ineligible pinned warnings exclusively for authenticated **Household Co-Host** browser sessions, with **zero** Rolling QR Tokens minted (`FLW-004`, `NFR-001`).
+3. **Promotion Mode Settings Management (`GET` / `PUT /api/v1/promotion/settings`):** Reading and replacing household pin/exclude overrides and rotation defaults for **Household Co-Hosts** and authorized **API Clients** (`read`+ to read, `write`+ to update per `RFC-001` / `FLW-005`).
+
+All endpoints adhere strictly to `ADR-004` (`/api/v1/` path versioning, `camelCase` JSON, ISO-8601 UTC `Z` timestamps, standard JSON error envelope, `X-Request-Id`, and `X-Robots-Tag: noindex, nofollow`).
 
 ## Interface Definition
-<!-- Endpoint, topic name, or method signature. -->
-- **Protocol:**
-- **Operation / Topic:**
-- **Auth:**
+
+- **Protocol:** HTTPS/TLS REST JSON (`application/json; charset=utf-8`), single-origin with the Home Bar monolith (`ADR-001`).
+- **Global Response Headers:** `X-Robots-Tag: noindex, nofollow`, `X-Request-Id: <req-id>`. Programmatic `API Token` `2xx` and `429` responses also include `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` (`ADR-004`).
+
+### Operations & Authorization Matrix
+
+| Operation | Allowed Credentials | Caching & Headers | Rate Limit Bucket (`ADR-004`) |
+| :--- | :--- | :--- | :--- |
+| `GET /api/v1/promotion/deck` | **`DISPLAY_SESSION` (`hb_display`) ONLY** | `Cache-Control: private, no-cache`, `Vary: Cookie`, strong `ETag`; supports `If-None-Match` → `304 Not Modified` | `10 req / min` per `displaySessionId` (in-process token bucket) |
+| `GET /api/v1/promotion/preview` | **`COHOST_BROWSER` (`hb_identity` + allowlist) ONLY** | `Cache-Control: no-store`, `Vary: Cookie` | Standard Co-Host session protection |
+| `GET /api/v1/promotion/settings` | **`COHOST_BROWSER`** OR **`API Token` (`read` \| `write` \| `admin`)** | `Cache-Control: no-store`, `Vary: Authorization, Cookie` | `120 req / min` (burst `30`) per `apiTokenId` for `API Clients` |
+| `PUT /api/v1/promotion/settings` | **`COHOST_BROWSER`** (`Origin`/`Referer` CSRF check) OR **`API Token` (`write` \| `admin`)** | `Cache-Control: no-store`, `Vary: Authorization, Cookie` | `30 req / min` (burst `10`) per `apiTokenId` for `API Clients` |
+
+### Auth-Before-Scope Evaluation Order (`REV-002 [D5]`)
+
+To permanently separate revoked/expired display wipe signals (`NFR-003`) from non-destructive client scope bugs (`REV-002 [D5]`), the server enforces this exact evaluation order on every request:
+
+1. **If `Authorization: Bearer` header is present (`API Client` path — never falls back to cookies per `ADR-002`):**
+   - Validate token format, `SHA-256` hash, `revoked_at IS NULL`, `expires_at > now`, and `deployment_gen == API_TOKEN_GENERATION` → fail with `401 API_TOKEN_INVALID | API_TOKEN_EXPIRED | API_TOKEN_REVOKED`.
+   - Enforce route policy:
+     - `GET /api/v1/promotion/deck` or `GET /api/v1/promotion/preview` → **`403 API_TOKEN_ACTION_FORBIDDEN`** (`details: { reason: "PROMOTION_MODE_FORBIDDEN" }`, Hard Ban 2 per `ADR-002`).
+     - `PUT /api/v1/promotion/settings` with `read` token → **`403 API_TOKEN_INSUFFICIENT_SCOPE`** (`details: { requiredScope: "write", actualScope: "read" }`).
+2. **Else if `hb_display` cookie is present (`Promotion Display Session` path):**
+   - **Step A (Session Validity FIRST):** Look up `SHA-256(hb_display)` in `promotion_display_sessions`.
+     - Unknown / malformed → **`401 DISPLAY_SESSION_INVALID`** (clears `hb_display`, client **MUST wipe**).
+     - `revoked_at IS NOT NULL` → **`401 DISPLAY_SESSION_REVOKED`** (clears `hb_display`, client **MUST wipe**).
+     - `now - last_check_in_at > 30 days` → **`401 DISPLAY_SESSION_EXPIRED`** (clears `hb_display`, client **MUST wipe**).
+   - **Step B (Endpoint Scope SECOND — only reached if Session is Active & Valid):**
+     - `GET /api/v1/promotion/deck` → **Authorized**; performs throttled `last_check_in_at` update (at most once every `15 minutes` via conditional `WHERE id = :id AND (last_check_in_at IS NULL OR last_check_in_at < :nowMinus15m)` per `ADR-004`).
+     - Any non-deck endpoint (`preview`, `settings`, or any other Home Bar route) → **`403 FORBIDDEN_SCOPE`** (cookie preserved; client **MUST NOT wipe** cached slides or unpair).
+3. **Else (Browser Session or Unauthenticated path):**
+   - On `GET /api/v1/promotion/deck`:
+     - Valid `hb_guest_pass` or `hb_identity` (Bar Guest or Co-Host without `hb_display`) → **`403 PROMOTION_DISPLAY_REQUIRED`** (zero Cocktail data, zero Rolling QR Tokens minted).
+     - No valid credential → **`401 DISPLAY_SESSION_INVALID`**.
+   - On `GET /api/v1/promotion/preview`, `GET/PUT /api/v1/promotion/settings`:
+     - Missing/expired `hb_identity` → **`401 AUTH_REQUIRED`** (or `401 COHOST_SESSION_EXPIRED`).
+     - Valid `hb_identity` not in `COHOST_ALLOWLIST` (or `hb_guest_pass` only) → **`403 FORBIDDEN_COHOST_REQUIRED`**.
 
 ## Request / Event Schema
+
+### 1. `GET /api/v1/promotion/deck`
+
+No request body or query parameters. Optional conditional header:
+
+```http
+GET /api/v1/promotion/deck HTTP/1.1
+Cookie: hb_display=<opaque-256-bit-session-token>
+If-None-Match: "deck-9f4c2a1b8e7d6c5a"
+```
+
+### 2. `GET /api/v1/promotion/preview`
+
+No request body or query parameters. Authenticated via `hb_identity` cookie (allowlisted Co-Host).
+
+### 3. `GET /api/v1/promotion/settings`
+
+No request body or query parameters. Authenticated via `hb_identity` cookie (Co-Host) or `Authorization: Bearer <token>` (`read`+).
+
+### 4. `PUT /api/v1/promotion/settings`
+
+Replaces rotation defaults and the full pin/exclude override sets atomically (`DOM-006`).
+
 ```json
 {
-  "id": "uuid",
-  "payload": {}
+  "rotationSettings": {
+    "slideDurationSeconds": 15,
+    "rotateCommentsWithinSlide": true,
+    "commentRotationSeconds": 5
+  },
+  "pinnedCocktailIds": [
+    "019b31a4-7b20-7c10-9c42-1a2b3c4d5e6f",
+    "019b31a5-1102-7a80-8b11-9f8e7d6c5b4a"
+  ],
+  "excludedCocktailIds": [
+    "019b31a6-4410-7d90-a201-5566778899aa"
+  ]
 }
 ```
 
+**Validation Rules (`422 VALIDATION_ERROR` with `details.fields`):**
+- `rotationSettings.slideDurationSeconds`: required integer in `[5, 60]` (no clamping).
+- `rotationSettings.rotateCommentsWithinSlide`: required boolean.
+- `rotationSettings.commentRotationSeconds`: required integer in `[3, 20]` (no clamping).
+- `pinnedCocktailIds`: required array of unique UUIDv7 strings referencing existing Cocktails (array position defines `pinOrder: 0..N-1`).
+- `excludedCocktailIds`: required array of unique UUIDv7 strings referencing existing Cocktails.
+- **Mutual exclusion (`REV-002 [D2]`):** `pinnedCocktailIds ∩ excludedCocktailIds` MUST be empty; any overlapping `cocktailId` fails the entire request with `422 VALIDATION_ERROR`.
+- Pinning a Cocktail that is currently un-Makeable or has 0 photos is **valid** (`200 OK`); the response surfaces it under `ineligiblePinnedCocktails` so the caller receives immediate eligibility feedback (`FLW-004`).
+
 ## Response / Ack Schema
+
+### 1. `GET /api/v1/promotion/deck` — `200 OK` (or `304 Not Modified`)
+
+On unchanged `ETag`, returns **`304 Not Modified`** with empty body and headers `ETag`, `Cache-Control: private, no-cache`, `Vary: Cookie`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id`. Both `200` and `304` count as a successful **Check-In**.
+
+On `200 OK`:
+
 ```json
 {
-  "status": "ok"
+  "deckVersion": "deck-9f4c2a1b8e7d6c5a",
+  "serverTime": "2026-12-18T21:15:00Z",
+  "qrTokenExpiresAt": "2026-12-18T22:00:00Z",
+  "rotationSettings": {
+    "slideDurationSeconds": 15,
+    "rotateCommentsWithinSlide": true,
+    "commentRotationSeconds": 5
+  },
+  "standbyQrUrl": "https://bar.example.com/enter/qr?token=qr1.eyJ2IjoxLCJlcCI6NCwiZHNpZCI6IjAxOWIzMi4uLiIsImNpZCI6bnVsbH0.sig",
+  "slides": [
+    {
+      "cocktailId": "019b31a4-7b20-7c10-9c42-1a2b3c4d5e6f",
+      "name": "Negroni",
+      "description": "Equal-parts bitter Italian aperitivo stirred over a large rock.",
+      "isPinned": true,
+      "tags": ["gin", "bitter", "stirred"],
+      "keyIngredients": ["Gin", "Campari", "Sweet Vermouth"],
+      "heroPhoto": {
+        "photoId": "019b31b0-9911-7e20-b123-abcdef012345",
+        "displayUrl": "/api/v1/media/cocktails/019b31b0-9911-7e20-b123-abcdef012345/display",
+        "width": 2048,
+        "height": 1365
+      },
+      "aggregateRating": {
+        "averageRating": 4.7,
+        "reviewCount": 6
+      },
+      "highRaterComments": [
+        {
+          "reviewId": "019b31c2-3310-7f01-9a12-112233445566",
+          "rating": 5.0,
+          "comment": "Balanced and ice cold—best Negroni on the block!",
+          "reviewerDisplayName": "Alex Rivera",
+          "reviewerAvatarUrl": "/api/v1/media/avatars/019b3001-0000-7000-8000-000000000002/a1b2c3d4e5f60718",
+          "createdAt": "2026-12-15T02:14:00Z"
+        }
+      ],
+      "qrUrl": "https://bar.example.com/enter/qr?token=qr1.eyJ2IjoxLCJlcCI6NCwiZHNpZCI6IjAxOWIzMi4uLiIsImNpZCI6IjAxOWIzMWE0Li4uIn0.sig"
+    }
+  ]
+}
+```
+
+*Notes:*
+- When `aggregateRating.reviewCount === 0`, `averageRating` is `null` (client renders `"Be the first to rate!"`).
+- When a reviewer has no stored avatar copy, `reviewerAvatarUrl` is `null` (client renders an initials badge).
+- When `slides` is `[]`, the display renders the standby welcome screen using `standbyQrUrl`.
+- `qrTokenExpiresAt` reflects the `45-minute` Rolling QR Token bucket (`ADR-002`); the server rotates the bucket once remaining TTL drops below `50%` (`~22.5 minutes`) or immediately on `accessEpoch` increment (`ADR-004`).
+
+### 2. `GET /api/v1/promotion/preview` — `200 OK`
+
+Identical slide ordering and structure to `GET /api/v1/promotion/deck`, **except zero Rolling QR Tokens are minted** (`qrTokenExpiresAt: null`, `standbyQrUrl: null`, every slide's `qrUrl: null`) and `ineligiblePinnedCocktails` is included for Co-Host visibility (`FLW-004`):
+
+```json
+{
+  "generatedAt": "2026-12-18T21:15:00Z",
+  "qrTokenExpiresAt": null,
+  "standbyQrUrl": null,
+  "rotationSettings": {
+    "slideDurationSeconds": 15,
+    "rotateCommentsWithinSlide": true,
+    "commentRotationSeconds": 5
+  },
+  "eligibleCount": 1,
+  "excludedCount": 1,
+  "slides": [
+    {
+      "cocktailId": "019b31a4-7b20-7c10-9c42-1a2b3c4d5e6f",
+      "name": "Negroni",
+      "description": "Equal-parts bitter Italian aperitivo stirred over a large rock.",
+      "isPinned": true,
+      "tags": ["gin", "bitter", "stirred"],
+      "keyIngredients": ["Gin", "Campari", "Sweet Vermouth"],
+      "heroPhoto": {
+        "photoId": "019b31b0-9911-7e20-b123-abcdef012345",
+        "displayUrl": "/api/v1/media/cocktails/019b31b0-9911-7e20-b123-abcdef012345/display",
+        "thumbUrl": "/api/v1/media/cocktails/019b31b0-9911-7e20-b123-abcdef012345/thumb",
+        "width": 2048,
+        "height": 1365
+      },
+      "aggregateRating": {
+        "averageRating": 4.7,
+        "reviewCount": 6
+      },
+      "highRaterComments": [],
+      "qrUrl": null
+    }
+  ],
+  "ineligiblePinnedCocktails": [
+    {
+      "cocktailId": "019b31a5-1102-7a80-8b11-9f8e7d6c5b4a",
+      "name": "Last Word",
+      "pinOrder": 1,
+      "reasons": ["NOT_MAKEABLE", "NO_HERO_PHOTO"]
+    }
+  ]
+}
+```
+
+### 3. `GET` / `PUT /api/v1/promotion/settings` — `200 OK`
+
+```json
+{
+  "rotationSettings": {
+    "slideDurationSeconds": 15,
+    "rotateCommentsWithinSlide": true,
+    "commentRotationSeconds": 5
+  },
+  "pinnedCocktailIds": [
+    "019b31a4-7b20-7c10-9c42-1a2b3c4d5e6f",
+    "019b31a5-1102-7a80-8b11-9f8e7d6c5b4a"
+  ],
+  "excludedCocktailIds": [
+    "019b31a6-4410-7d90-a201-5566778899aa"
+  ],
+  "ineligiblePinnedCocktails": [
+    {
+      "cocktailId": "019b31a5-1102-7a80-8b11-9f8e7d6c5b4a",
+      "name": "Last Word",
+      "pinOrder": 1,
+      "reasons": ["NOT_MAKEABLE"]
+    }
+  ],
+  "updatedAt": "2026-12-18T21:14:30Z"
 }
 ```
 
 ## Error & Failure Contract
-| Code / Condition | Meaning | Retryable |
-| :--- | :--- | :--- |
-| | | |
+
+All error responses use the standard `ADR-004` JSON error envelope (`{ "error": { "code", "message", "retryable", "requestId", "details" } }`) with `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`.
+
+| HTTP Status | `error.code` | Meaning & Client Action | Retryable |
+| :---: | :--- | :--- | :---: |
+| `400` | `BAD_REQUEST` | Malformed JSON body on `PUT /api/v1/promotion/settings`. | `false` |
+| `401` | `DISPLAY_SESSION_REVOKED` | `hb_display` was revoked individually or via revoke-all (`REV-002 [D5]`). **Display Client MUST immediately wipe cache and show Pairing Code screen.** | `false` |
+| `401` | `DISPLAY_SESSION_EXPIRED` | `hb_display` exceeded `30 days` without a check-in (`REV-002 [D5]`). **Display Client MUST immediately wipe cache and show Pairing Code screen.** | `false` |
+| `401` | `DISPLAY_SESSION_INVALID` | Missing, malformed, or unrecognized `hb_display` on `GET /api/v1/promotion/deck` (`REV-002 [D5]`). **Display Client MUST immediately wipe stale local cache and show Pairing Code screen.** | `false` |
+| `401` | `AUTH_REQUIRED` / `COHOST_SESSION_EXPIRED` | Missing or expired browser session on `preview` or `settings`. | `false` |
+| `401` | `API_TOKEN_INVALID` / `API_TOKEN_EXPIRED` / `API_TOKEN_REVOKED` | Missing, malformed, expired, or revoked `Authorization: Bearer` token. | `false` |
+| `403` | `FORBIDDEN_SCOPE` | Valid, active `hb_display` called `preview`, `settings`, or any non-Promotion endpoint (`REV-002 [D5]`). **Display Client MUST NOT wipe cache or unpair.** | `false` |
+| `403` | `PROMOTION_DISPLAY_REQUIRED` | Browser holding `Guest Pass` or `Co-Host` session called `GET /api/v1/promotion/deck` (`NFR-001`). | `false` |
+| `403` | `API_TOKEN_ACTION_FORBIDDEN` | Any `API Token` (including `admin`) called `GET /api/v1/promotion/deck` or `GET /api/v1/promotion/preview` (`NFR-001`, Hard Ban 2). `details: { reason: "PROMOTION_MODE_FORBIDDEN" }`. | `false` |
+| `403` | `API_TOKEN_INSUFFICIENT_SCOPE` | `read`-scoped `API Token` called `PUT /api/v1/promotion/settings`. `details: { requiredScope: "write", actualScope: "read" }`. | `false` |
+| `403` | `FORBIDDEN_COHOST_REQUIRED` | Non-allowlisted Google user or Bar Guest called `preview` or `settings`. | `false` |
+| `422` | `VALIDATION_ERROR` | `rotationSettings` out of bounds (`slideDurationSeconds` outside `[5, 60]` or `commentRotationSeconds` outside `[3, 20]`), unknown `cocktailId`, duplicate IDs, or a `cocktailId` present in both `pinnedCocktailIds` and `excludedCocktailIds` (`REV-002 [D2]`). `details: { fields: [...] }`. | `false` |
+| `429` | `RATE_LIMITED` | Exceeded `10 req/min` per `displaySessionId` on `deck`, or per-token quota on `settings`. Includes `Retry-After` and `details: { retryAfterSeconds, bucket }`. Display backs off silently without wiping. | `true` |
+| `500` / `503` / `504` | `INTERNAL_ERROR` / `SERVICE_UNAVAILABLE` / `GATEWAY_TIMEOUT` | Transient backend or PostgreSQL failure. Display keeps rotating cached slides and backs off `15s → 30s → 60s → 120s` (`NFR-003`). | `true` |
 
 ## Compatibility & Versioning
-<!-- Backward-compatibility guarantees and deprecation rules. -->
--
+
+- **Path Major Versioning (`/api/v1/`):** Non-breaking additive changes within `v1` (new optional response fields on slides, new settings fields with defaults) are permitted; clients MUST ignore unknown JSON fields (`ADR-004`). Removing fields, changing enum codes (`DISPLAY_SESSION_*`, `FORBIDDEN_SCOPE`), or altering mutual-exclusion semantics requires `/api/v2/`.
+- **OpenAPI 3.1 Publication:** All `CTR-006` routes, schemas, security requirements, and error envelopes are published in the gated `GET /api/v1/openapi.json` document generated from shared Zod schemas (`ADR-004`).
+- **Idempotency:** `GET` endpoints are safe and idempotent (aside from throttled `15m` `last_check_in_at` / `5m` `last_used_at` updates); `PUT /api/v1/promotion/settings` is idempotent for identical payloads.
