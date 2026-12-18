@@ -3,9 +3,9 @@ id: ADR-001
 type: adr
 title: "Tech Stack, Hosting Topology, and Data Portability Strategy"
 altitude: logical
-status: open
+status: accepted
 owner: "@zalmb8"
-updated: 2026-12-14
+updated: 2026-12-18
 links:
   informed_by: [RFC-001]
 ---

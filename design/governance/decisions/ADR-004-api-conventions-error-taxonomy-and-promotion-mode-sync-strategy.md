@@ -3,9 +3,9 @@ id: ADR-004
 type: adr
 title: "API Conventions, Error Taxonomy, and Promotion Mode Sync Strategy"
 altitude: logical
-status: open
+status: accepted
 owner: "@zalmb8"
-updated: 2026-12-14
+updated: 2026-12-18
 links:
   informed_by: [RFC-001]
 ---

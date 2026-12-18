@@ -3,9 +3,9 @@ id: ADR-003
 type: adr
 title: "Media Storage, Image Processing Pipeline, and Gated Delivery"
 altitude: logical
-status: open
+status: accepted
 owner: "@zalmb8"
-updated: 2026-12-14
+updated: 2026-12-18
 links:
   informed_by: [RFC-001]
 ---

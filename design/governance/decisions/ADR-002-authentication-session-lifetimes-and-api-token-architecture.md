@@ -3,9 +3,9 @@ id: ADR-002
 type: adr
 title: "Authentication, Session Lifetimes, and API Token Architecture"
 altitude: logical
-status: open
+status: accepted
 owner: "@zalmb8"
-updated: 2026-12-14
+updated: 2026-12-18
 links:
   informed_by: [RFC-001]
   # answers: [QST-001]
