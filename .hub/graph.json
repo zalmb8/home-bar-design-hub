@@ -268,6 +268,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-005"
+        ],
         "children": [
           "DOM-001",
           "DOM-002"
@@ -314,6 +317,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-006"
+        ],
         "children": [
           "DOM-003",
           "DOM-004"
@@ -359,6 +365,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-007"
+        ],
         "children": [
           "DOM-005"
         ]
@@ -404,6 +413,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-008"
+        ],
         "children": [
           "DOM-006"
         ]
@@ -445,7 +457,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-008"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -470,6 +486,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-005"
+        ],
         "consumed_by": [
           "CMP-001"
         ]
@@ -500,6 +519,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-005"
+        ],
         "consumed_by": [
           "CMP-002",
           "CMP-003",
@@ -536,6 +558,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-006"
+        ],
         "consumed_by": [
           "CMP-003",
           "CMP-004"
@@ -572,6 +597,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-006"
+        ],
         "exposed_by": [
           "CMP-002"
         ]
@@ -602,6 +630,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-007"
+        ],
         "consumed_by": [
           "CMP-002",
           "CMP-004"
@@ -638,6 +669,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-008"
+        ],
         "exposed_by": [
           "CMP-004"
         ]
@@ -670,6 +704,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-008"
+        ],
         "consumed_by": [
           "CMP-001",
           "CMP-002",
@@ -701,7 +738,11 @@
           "NFR-004"
         ]
       },
-      "reverse_links": {}
+      "reverse_links": {
+        "affected_by": [
+          "REV-005"
+        ]
+      }
     },
     "DOM-002": {
       "id": "DOM-002",
@@ -727,7 +768,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {}
+      "reverse_links": {
+        "affected_by": [
+          "REV-005"
+        ]
+      }
     },
     "DOM-003": {
       "id": "DOM-003",
@@ -750,7 +795,11 @@
           "NFR-004"
         ]
       },
-      "reverse_links": {}
+      "reverse_links": {
+        "affected_by": [
+          "REV-006"
+        ]
+      }
     },
     "DOM-004": {
       "id": "DOM-004",
@@ -771,7 +820,11 @@
           "NFR-004"
         ]
       },
-      "reverse_links": {}
+      "reverse_links": {
+        "affected_by": [
+          "REV-006"
+        ]
+      }
     },
     "DOM-005": {
       "id": "DOM-005",
@@ -793,7 +846,11 @@
           "NFR-004"
         ]
       },
-      "reverse_links": {}
+      "reverse_links": {
+        "affected_by": [
+          "REV-007"
+        ]
+      }
     },
     "DOM-006": {
       "id": "DOM-006",
@@ -815,7 +872,11 @@
           "NFR-004"
         ]
       },
-      "reverse_links": {}
+      "reverse_links": {
+        "affected_by": [
+          "REV-008"
+        ]
+      }
     },
     "EXT-001": {
       "id": "EXT-001",
@@ -1299,6 +1360,88 @@
       },
       "reverse_links": {},
       "verdict": "approved"
+    },
+    "REV-005": {
+      "id": "REV-005",
+      "type": "rev",
+      "title": "Review Access, Identity, and Pairing Logical Design Pass 1",
+      "altitude": "logical",
+      "status": "open",
+      "owner": "@zalmb8",
+      "updated": "2026-12-18",
+      "path": "design/governance/reviews/REV-005-review-access-identity-and-pairing-logical-design-pass-1.md",
+      "links": {
+        "affects": [
+          "CMP-001",
+          "CTR-001",
+          "CTR-002",
+          "DOM-001",
+          "DOM-002"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "changes_requested"
+    },
+    "REV-006": {
+      "id": "REV-006",
+      "type": "rev",
+      "title": "Review Catalog and Inventory Logical Design Pass 1",
+      "altitude": "logical",
+      "status": "open",
+      "owner": "@zalmb8",
+      "updated": "2026-12-18",
+      "path": "design/governance/reviews/REV-006-review-catalog-and-inventory-logical-design-pass-1.md",
+      "links": {
+        "affects": [
+          "CMP-002",
+          "CTR-003",
+          "CTR-004",
+          "DOM-003",
+          "DOM-004"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "changes_requested"
+    },
+    "REV-007": {
+      "id": "REV-007",
+      "type": "rev",
+      "title": "Review Reviews and Moderation Logical Design Pass 1",
+      "altitude": "logical",
+      "status": "open",
+      "owner": "@zalmb8",
+      "updated": "2026-12-18",
+      "path": "design/governance/reviews/REV-007-review-reviews-and-moderation-logical-design-pass-1.md",
+      "links": {
+        "affects": [
+          "CMP-003",
+          "CTR-005",
+          "DOM-005"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "changes_requested"
+    },
+    "REV-008": {
+      "id": "REV-008",
+      "type": "rev",
+      "title": "Review Promotion Mode and Gated Media Logical Design Pass 1",
+      "altitude": "logical",
+      "status": "open",
+      "owner": "@zalmb8",
+      "updated": "2026-12-18",
+      "path": "design/governance/reviews/REV-008-review-promotion-mode-and-gated-media-logical-design-pass-1.md",
+      "links": {
+        "affects": [
+          "CMP-004",
+          "CMP-005",
+          "CTR-006",
+          "CTR-007",
+          "DOM-006"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "changes_requested"
     },
     "RFC-001": {
       "id": "RFC-001",
