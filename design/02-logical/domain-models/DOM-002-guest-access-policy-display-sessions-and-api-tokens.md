@@ -3,9 +3,9 @@ id: DOM-002
 type: dom
 title: "Guest Access Policy, Display Sessions, and API Tokens"
 altitude: logical
-status: draft
+status: approved
 owner: "@zalmb8"
-updated: 2026-12-18
+updated: 2026-12-19
 links:
   parent: [CMP-001]
   governed_by: [NFR-001, NFR-003, NFR-004, ADR-001, ADR-002, ADR-004]

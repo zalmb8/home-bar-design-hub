@@ -1,6 +1,6 @@
 # Logical Design Plan (`02-logical/`)
 
-> **Status:** Ready to execute Phase 0 (prerequisite resolved on branch `rfc-programmatic-api` via `RFC-001`, `ACT-003`, `FLW-005`, `REV-003`, and `REV-004` — merge that PR with `allow-approved-edit` before branching `logical-design` from `main`).
+> **Status:** Completed & Approved on branch `logical-design` (`ADR-001`–`ADR-004` `accepted`; `.hub/project.yaml` registered for `home-bar-app`; `CMP-001`–`CMP-005`, `CTR-001`–`CTR-007`, and `DOM-001`–`DOM-006` `approved`; `REV-005`–`REV-008` `resolved`; consolidated Pass 2 `REV-009` `resolved` with `verdict: approved`). Ready to open PR to `main` and proceed to `03-execution/`.
 
 ## Confirmed Decisions
 

@@ -3,9 +3,9 @@ id: CTR-003
 type: ctr
 title: "Catalog Viewer and Search API"
 altitude: logical
-status: draft
+status: approved
 owner: "@zalmb8"
-updated: 2026-12-18
+updated: 2026-12-19
 links:
   parent: [SYS-001]
   governed_by: [NFR-001, NFR-002, NFR-003, ADR-002, ADR-003, ADR-004]
@@ -42,7 +42,7 @@ Inside the single-origin `home-bar-app` monolith (`ADR-001`), sibling components
 | :--- | :--- | :--- |
 | `cocktailExists(cocktailId: string): Promise<boolean>` | `CMP-001` | Verifies whether a Rolling QR deep-link target `cocktailId` still exists during `GET /enter/qr` redemption (`FLW-002`, `CTR-002`). |
 | `getCocktailSummary(cocktailId: string): Promise<CocktailSummary \| null>` | `CMP-003` | Validates Cocktail existence on Review writes and hydrates `cocktailName` on moderation views (`CTR-005`); returns `{ id: string, name: string } \| null`. |
-| `listMakeableCocktailsWithHeroAndKeyIngredients(opts?: { includeCocktailIds?: string[] }): Promise<PromotionCandidateCocktail[]>` | `CMP-004` | Unpaginated (`< 500` household Cocktails, `NFR-004`) live query for `CTR-006` Promotion Deck and Preview assembly (`NFR-003`). Returns every currently Makeable Cocktail with a Hero Photo (plus any requested `includeCocktailIds` so `CMP-004` can surface pinned-but-ineligible `NOT_MAKEABLE` / `NO_HERO_PHOTO` reasons), with `{ cocktailId, name, description, tags, isMakeable, heroPhoto: { photoId, displayUrl, thumbUrl, width, height } \| null, keyIngredients: string[] }`. **`keyIngredients[]` derivation:** Required `RecipeItem`s only (`isRequired === true`), ordered by `RecipeItem.displayOrder ASC`, projecting `CanonicalIngredient.name` (never bottle `brandName`), deduplicated while preserving first occurrence. |
+| `listMakeableCocktailsWithHeroAndKeyIngredients(opts?: { includeCocktailIds?: string[] }): Promise<PromotionCandidateCocktail[]>` | `CMP-004` | Unpaginated (`< 500` household Cocktails, `NFR-004`) live query for `CTR-006` Promotion Deck and Preview assembly (`NFR-003`). Returns every currently Makeable Cocktail with a Hero Photo (plus any requested `includeCocktailIds` so `CMP-004` can surface pinned-but-ineligible `NOT_MAKEABLE` / `NO_HERO_PHOTO` reasons), with `{ cocktailId, name, description, tags, isMakeable, heroPhoto: { photoId, displayUrl, thumbUrl, width, height } \| null, keyIngredients: string[] }`. **`keyIngredients[]` derivation:** Required `RecipeItem`s only (`isRequired === true`), ordered by `RecipeItem.displayOrder ASC`, displaying `StockedBottle.brandName` when `pinnedBottleId !== null` else `CanonicalIngredient.name`, deduplicated while preserving first occurrence, and capped at the top `6` entries (`CMP-004`, `CTR-006`, `DOM-006`). |
 | `getMediaEligibility(photoId: string): Promise<CocktailPhotoMediaEligibility \| null>` | `CMP-005` | Evaluates Cocktail Photo existence and live eligibility for `CTR-007` gated media delivery (`GET /api/v1/media/cocktails/{photoId}/{variant}`), returning `{ photoId, cocktailId, isHero, isMakeable, variants: { thumb, detail, display } } \| null` (each variant carries its R2 key, `width`, `height`, `byteSize`, `mimeType`). |
 | `getCatalogExportProjection(): Promise<CatalogExportProjection>` | `CMP-005` | Supplies allowlisted, schema-aligned collections for `CTR-007` `POST /api/v1/admin/export` `data.json`: `{ cocktails, recipeItems, cocktailPhotos, canonicalIngredients, stockedBottles }`, matching `DOM-003` and `DOM-004` attributes verbatim, ordered deterministically (`id ASC`, with `recipeItems` and `cocktailPhotos` ordered by `cocktailId ASC, displayOrder ASC, id ASC`), with zero secrets or emails (`NFR-004`). |
 

@@ -3,9 +3,9 @@ id: DOM-001
 type: dom
 title: "User Profile and Identity"
 altitude: logical
-status: draft
+status: approved
 owner: "@zalmb8"
-updated: 2026-12-18
+updated: 2026-12-19
 links:
   parent: [CMP-001]
   governed_by: [NFR-001, NFR-004, ADR-001, ADR-002, ADR-003, ADR-004]
@@ -77,7 +77,7 @@ This model explicitly resolves **`REV-002 [D6]`** (exact `UserProfile` deletion 
    - When a Bar Guest requests full removal of their Reviews and profile (`FLW-004`), a Co-Host (or `admin` API Client) executes an **explicit two-step HTTP flow**:
      - **Step 1 (`CTR-005`):** Call `DELETE /api/v1/moderation/users/{userId}/reviews?confirm=true` to hard-delete all of the guest's `reviews` and retained `review_hides` rows (per `conceptual-domain.md` Rule 4).
      - **Step 2 (`CTR-002`):** Call `DELETE /api/v1/users/{userId}?confirm=true` to purge the `UserProfile`.
-   - **Row-Locked Purge Guard:** Inside one PostgreSQL transaction, `CMP-001` locks the target `user_profiles` row (`SELECT ... FOR UPDATE`, preventing concurrent Review upserts from racing past the check), verifies `!isCoHost` (the profile is **not** currently on `COHOST_ALLOWLIST`), and invokes `CTR-005` `getUserReviewAndHideCounts(tx, userId)` to assert `reviewCount === 0 && hideCount === 0` (`409 REFERENCE_CONFLICT` otherwise). Rejecting purge while retained hides exist prevents bypassing `NFR-001`'s soft-hide invariant.
+   - **Row-Locked Purge Guard:** Inside one PostgreSQL transaction, `CMP-001` locks the target `user_profiles` row (`SELECT ... FOR UPDATE`, preventing concurrent Review upserts from racing past the check), verifies `!isCoHost` (the profile is **not** currently on `COHOST_ALLOWLIST`), and invokes `CTR-005` `getUserReviewAndHideCounts(tx, userId)` to assert `remainingReviews === 0 && retainedHides === 0` (`409 REFERENCE_CONFLICT` otherwise). Rejecting purge while retained hides exist prevents bypassing `NFR-001`'s soft-hide invariant.
    - **Atomic Purge Effects:** Within that same PostgreSQL transaction, `CMP-001` deletes all `user_sessions` for `userId`, deletes the `user_profiles` row (triggering `ON DELETE SET NULL` on any historical `api_tokens.created_by_user_id` while preserving `created_by_display_name` and `"Former Co-Host"` badge semantics), and invokes `CMP-005` (`CTR-007`) `enqueueMediaDeletions(tx, ...)` for `avatars/{userId}/{avatarHash16}.webp` when `avatarHash16 !== null` (`ADR-003`).
    - **Export Exclusion (`NFR-004`):** Because both the `user_profiles` row and its avatar object are deleted, the purged guest's `displayName` and avatar copy are **100% excluded from all future portable exports**. If that person later unlocks a Guest Pass and signs in with Google again, a brand-new `UserProfile` row is created with a fresh UUIDv7 `id`.
 
@@ -110,7 +110,7 @@ stateDiagram-v2
 | :--- | :--- | :--- | :--- | :--- |
 | `UserProfile` | `[*]` | `Active` | `firstGoogleSignIn()` | Valid `CTR-001` ID token (`iss`, `aud`, `exp`, `nonce`, signature verified); `googleSub` not present in `user_profiles`. Sets `verifiedEmail` only if `email_verified === true`; best-effort `CMP-005` `ingestGoogleAvatar(userId, pictureUrl)` executes outside DB tx and `CMP-001` alone writes `avatarHash16`. |
 | `UserProfile` | `Active` | `Active` | `subsequentGoogleSignIn()` | Valid `CTR-001` ID token matching existing `googleSub`. Runs `CMP-005` `ingestGoogleAvatar(userId, pictureUrl)` outside DB tx; inside short DB commit, `CMP-001` updates `displayName`, `verifiedEmail` (`null` if unverified), and `avatarHash16` (if changed, invokes `CMP-005` `enqueueMediaDeletions(tx, ...)` for prior avatar key). |
-| `UserProfile` | `Active` | `Purged` | `purgeGuestProfile()` | Step 2 of two-step purge (after `CTR-005` bulk/individual Review hard-delete). Caller is `COHOST_BROWSER` or `API_TOKEN (admin)`; `confirm=true` supplied (`409 CONFIRMATION_REQUIRED` otherwise). Inside one tx: locks `user_profiles` (`SELECT ... FOR UPDATE`), verifies `!isCoHost`, invokes `CTR-005` `getUserReviewAndHideCounts(tx, userId)` asserting `reviewCount === 0 && hideCount === 0` (`409 REFERENCE_CONFLICT` otherwise), deletes `UserSession`s and `user_profiles` row (`ON DELETE RESTRICT` on `reviews`/`review_hides`; `ON DELETE SET NULL` on `api_tokens.created_by_user_id`), and invokes `CMP-005` `enqueueMediaDeletions(tx, ...)` for `avatarHash16`. |
+| `UserProfile` | `Active` | `Purged` | `purgeGuestProfile()` | Step 2 of two-step purge (after `CTR-005` bulk/individual Review hard-delete). Caller is `COHOST_BROWSER` or `API_TOKEN (admin)`; `confirm=true` supplied (`409 CONFIRMATION_REQUIRED` otherwise). Inside one tx: locks `user_profiles` (`SELECT ... FOR UPDATE`), verifies `!isCoHost`, invokes `CTR-005` `getUserReviewAndHideCounts(tx, userId)` asserting `remainingReviews === 0 && retainedHides === 0` (`409 REFERENCE_CONFLICT` otherwise), deletes `UserSession`s and `user_profiles` row (`ON DELETE RESTRICT` on `reviews`/`review_hides`; `ON DELETE SET NULL` on `api_tokens.created_by_user_id`), and invokes `CMP-005` `enqueueMediaDeletions(tx, ...)` for `avatarHash16`. |
 | `UserSession` | `[*]` | `Active` | `createSession()` | Immediately follows `UserProfile` upsert in OIDC callback. Generates `256-bit` CSPRNG token, stores `SHA-256` hash, captures `deploymentGen = env.COHOST_SESSION_GENERATION`, sets `expiresAt = createdAt + 14d`, `lastSeenAt = createdAt`. |
 | `UserSession` | `Active` | `Active` | `touchLastSeen()` | Valid active session AND `now - lastSeenAt >= 15 minutes`; non-blocking conditional `UPDATE` sets `lastSeenAt = now`. |
 | `UserSession` | `Active` | `Revoked` | `logout()` / `signOutAllCoHosts()` / `purgeGuestProfile()` | Explicit user logout (`POST /api/v1/auth/logout`), `COHOST_SESSION_GENERATION` mismatch on request (`deploymentGen != env.COHOST_SESSION_GENERATION`), CLI `homebar auth signout-all-cohosts`, or parent `UserProfile` purge. `0` subsequent requests accepted. |

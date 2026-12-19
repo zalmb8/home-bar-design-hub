@@ -3,9 +3,9 @@ id: CTR-005
 type: ctr
 title: "Reviews and Moderation API"
 altitude: logical
-status: draft
+status: approved
 owner: "@zalmb8"
-updated: 2026-12-18
+updated: 2026-12-19
 links:
   parent: [SYS-001]
   governed_by: [NFR-001, NFR-002, NFR-003, NFR-004, ADR-001, ADR-002, ADR-003, ADR-004]
@@ -24,7 +24,7 @@ All HTTP endpoints conform strictly to `ADR-002` authentication/scope boundaries
 
 - **Protocol:** HTTPS REST JSON (`Content-Type: application/json; charset=utf-8`) under `/api/v1/`, plus in-process TypeScript service projections within `home-bar-app`.
 - **Mandatory Response Headers (`ADR-004`):** Every response includes `X-Robots-Tag: noindex, nofollow`, `X-Request-Id`, `Cache-Control: no-store`, and `Vary: Authorization, Cookie`. Successful `API Token` responses also include `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset`.
-- **CSRF & Credential Isolation (`ADR-002`):** Cookie-authenticated mutations (`PUT`, `POST`, `DELETE`) enforce `SameSite=Lax` plus exact-origin `Origin` / `Referer` verification. Requests with `Authorization: Bearer <token>` are evaluated strictly as `ACT-003` (`API Client`) with zero fallback to browser cookies.
+- **CSRF & Credential Isolation (`ADR-002`):** Cookie-authenticated mutations (`PUT`, `POST`, `DELETE`) enforce `SameSite=Lax` plus exact-origin `Origin` / `Referer` verification (mismatches return `400 BAD_REQUEST` with `details: { reason: "csrf_origin_mismatch" }`, never overloading `403 FORBIDDEN_SCOPE`). Requests with `Authorization: Bearer <token>` are evaluated strictly as `ACT-003` (`API Client`) with zero fallback to browser cookies.
 - **Auth-Before-Scope Invariant (`ADR-004`, `REV-002 [D5]`):** Any request presenting a `Promotion Display Session` (`hb_display`) validates revocation and 30-day idle expiry **first** (`401 DISPLAY_SESSION_REVOKED` / `DISPLAY_SESSION_EXPIRED` / `DISPLAY_SESSION_INVALID`) before rejecting active display sessions with `403 FORBIDDEN_SCOPE` (ensuring a client bug never wipes a healthy TV/tablet).
 - **Auth Precedence (`hb_guest_pass` + Expired/Revoked `hb_identity`):** When a browser presents a valid `hb_guest_pass` alongside an expired (`> 7d` idle / `> 14d` max) or revoked/generation-invalidated `hb_identity` cookie:
   - `GET /api/v1/cocktails/{cocktailId}/reviews` **succeeds (`200 OK`)** with `viewerReview: null` and emits `Set-Cookie` clearing the stale `hb_identity` cookie (preserving active Guest Pass browsing per `NFR-001`).
@@ -36,8 +36,8 @@ All HTTP endpoints conform strictly to `ADR-002` authentication/scope boundaries
 | Operation | Method & Path | Authorized Callers | Explicitly Rejected Callers |
 | :--- | :--- | :--- | :--- |
 | List visible Reviews & Aggregate Rating | `GET /api/v1/cocktails/{cocktailId}/reviews` | `COHOST_BROWSER`, `GUEST_PASS` *(including with expired/revoked `hb_identity`: returns `viewerReview: null` and clears stale `hb_identity`)*, `API_TOKEN` (`read`, `write`, `admin`) | Unauthenticated / expired or revoked Guest Pass / non-allowlisted Google user without Guest Pass (`401`); active `DISPLAY_SESSION` (`403 FORBIDDEN_SCOPE`) |
-| Upsert own Review (any Cocktail) | `PUT /api/v1/cocktails/{cocktailId}/reviews/me` | `COHOST_BROWSER`, `GUEST_PASS` + `hb_identity` (`BAR_GUEST_AUTH`) | Anonymous `GUEST_PASS` or valid `GUEST_PASS` with expired/revoked `hb_identity` (`401 GOOGLE_AUTH_REQUIRED`); expired/revoked Guest Pass even with `hb_identity` (`401 GUEST_PASS_*`); **any `API_TOKEN` including `admin`** (`403 API_TOKEN_ACTION_FORBIDDEN`); active `DISPLAY_SESSION` (`403 FORBIDDEN_SCOPE`) |
-| Self-delete own Review (retains hide) | `DELETE /api/v1/cocktails/{cocktailId}/reviews/me` | `COHOST_BROWSER`, `GUEST_PASS` + `hb_identity` (`BAR_GUEST_AUTH`) | Anonymous `GUEST_PASS` or valid `GUEST_PASS` with expired/revoked `hb_identity` (`401 GOOGLE_AUTH_REQUIRED`); expired/revoked Guest Pass (`401 GUEST_PASS_*`); **any `API_TOKEN` including `admin`** (`403 API_TOKEN_ACTION_FORBIDDEN`); active `DISPLAY_SESSION` (`403 FORBIDDEN_SCOPE`) |
+| Upsert own Review (any Cocktail) | `PUT /api/v1/cocktails/{cocktailId}/reviews/me` | `COHOST_BROWSER`, `BAR_GUEST_AUTH_UNLOCKED` (`GUEST_PASS` + `hb_identity`) | Anonymous `GUEST_PASS` or valid `GUEST_PASS` with expired/revoked `hb_identity` (`401 GOOGLE_AUTH_REQUIRED`); expired/revoked Guest Pass even with `hb_identity` (`401 GUEST_PASS_*`); **any `API_TOKEN` including `admin`** (`403 API_TOKEN_ACTION_FORBIDDEN`); active `DISPLAY_SESSION` (`403 FORBIDDEN_SCOPE`) |
+| Self-delete own Review (retains hide) | `DELETE /api/v1/cocktails/{cocktailId}/reviews/me` | `COHOST_BROWSER`, `BAR_GUEST_AUTH_UNLOCKED` (`GUEST_PASS` + `hb_identity`) | Anonymous `GUEST_PASS` or valid `GUEST_PASS` with expired/revoked `hb_identity` (`401 GOOGLE_AUTH_REQUIRED`); expired/revoked Guest Pass (`401 GUEST_PASS_*`); **any `API_TOKEN` including `admin`** (`403 API_TOKEN_ACTION_FORBIDDEN`); active `DISPLAY_SESSION` (`403 FORBIDDEN_SCOPE`) |
 | List Reviews for moderation (`visible` & `hidden`) | `GET /api/v1/moderation/reviews` | `COHOST_BROWSER`, `API_TOKEN` (`admin` only) | `API_TOKEN` (`read` or `write`) (`403 API_TOKEN_INSUFFICIENT_SCOPE`); non-Co-Host browser (`403 FORBIDDEN_COHOST_REQUIRED`); active `DISPLAY_SESSION` (`403 FORBIDDEN_SCOPE`) |
 | List active retained hides (including `DeletedWithRetainedHide` tombstones) | `GET /api/v1/moderation/hides` | `COHOST_BROWSER`, `API_TOKEN` (`admin` only) | `API_TOKEN` (`read` or `write`) (`403 API_TOKEN_INSUFFICIENT_SCOPE`); non-Co-Host browser (`403 FORBIDDEN_COHOST_REQUIRED`); active `DISPLAY_SESSION` (`403 FORBIDDEN_SCOPE`) |
 | Soft-hide Review (creates/keeps retained hide) | `POST /api/v1/reviews/{reviewId}/hide` | `COHOST_BROWSER`, `API_TOKEN` (`admin` only) | `API_TOKEN` (`read` or `write`) (`403 API_TOKEN_INSUFFICIENT_SCOPE`); non-Co-Host browser (`403 FORBIDDEN_COHOST_REQUIRED`); active `DISPLAY_SESSION` (`403 FORBIDDEN_SCOPE`) |
@@ -464,7 +464,7 @@ All non-2xx responses use the `ADR-004` standard JSON error envelope (`{ "error"
 
 | Code / Condition | Meaning | Retryable |
 | :--- | :--- | :--- |
-| `400 BAD_REQUEST` | Malformed JSON payload, malformed UUID path parameter (`cocktailId`, `reviewId`, `hideId`, `userId`), or unparseable query parameter syntax (malformed query-parameter UUIDs return `422 VALIDATION_ERROR`). | `false` |
+| `400 BAD_REQUEST` | Malformed JSON payload, malformed UUID path parameter (`cocktailId`, `reviewId`, `hideId`, `userId`), unparseable query parameter syntax (malformed query-parameter UUIDs return `422 VALIDATION_ERROR`), or cookie-authenticated mutation (`PUT`, `POST`, `DELETE`) failing `Origin`/`Referer` CSRF verification (`details: { reason: "csrf_origin_mismatch" }`; never overloads `403 FORBIDDEN_SCOPE`, `ADR-002`). | `false` |
 | `401 AUTH_REQUIRED` | No valid credential supplied on a gated Review or moderation route (`NFR-001`). | `false` |
 | `401 GUEST_PASS_EXPIRED` | Guest Pass exceeded its 24-hour TTL (blocks reads and Review writes even if `hb_identity` is present). | `false` |
 | `401 GUEST_PASS_REVOKED` | Guest Pass invalidated by a House Code rotation (`Access Epoch` mismatch). | `false` |
@@ -473,7 +473,7 @@ All non-2xx responses use the `ADR-004` standard JSON error envelope (`{ "error"
 | `401 API_TOKEN_INVALID` / `API_TOKEN_EXPIRED` / `API_TOKEN_REVOKED` | Missing, malformed, unknown, expired, or revoked `Authorization: Bearer` `API Token` (`NFR-001`, `ADR-002`). | `false` |
 | `401 DISPLAY_SESSION_INVALID` / `DISPLAY_SESSION_REVOKED` / `DISPLAY_SESSION_EXPIRED` | Revoked, idle-expired (`> 30 days`), or invalid `Promotion Display Session` detected prior to scope checks (`REV-002 [D5]`). | `false` |
 | `403 FORBIDDEN_COHOST_REQUIRED` | Non-allowlisted Google user (or user removed from `COHOST_ALLOWLIST`) or `GUEST_PASS`-only browser caller attempted any moderation endpoint (`GET /moderation/reviews`, `GET /moderation/hides`, `hide`, `unhide`, `DELETE /moderation/hides/{hideId}`, `DELETE /reviews/{reviewId}`, or bulk guest removal). Enforced uniformly at middleware before any DB lookup (eliminating hidden-review existence oracles; author self-delete uses `DELETE .../reviews/me`). | `false` |
-| `403 FORBIDDEN_SCOPE` | Active, valid `Promotion Display Session` called any `CTR-005` endpoint (display must **not** wipe cached slides, `REV-002 [D5]`), **or** cookie-authenticated mutation (`PUT`, `POST`, `DELETE`) failed `Origin`/`Referer` CSRF verification (`ADR-002`). | `false` |
+| `403 FORBIDDEN_SCOPE` | Active, valid `Promotion Display Session` called any `CTR-005` endpoint (display must **not** wipe cached slides, `REV-002 [D5]`). | `false` |
 | `403 API_TOKEN_INSUFFICIENT_SCOPE` | `read` or `write` `API Token` called an `admin`-only moderation endpoint (`GET /moderation/reviews`, `GET /moderation/hides`, `hide`, `unhide`, `DELETE /moderation/hides/{hideId}`, `DELETE /reviews/{reviewId}`, or bulk guest removal). `details: { requiredScope: "admin", actualScope }`. | `false` |
 | `403 API_TOKEN_ACTION_FORBIDDEN` | **Any `API Token` (including `admin`)** attempted `PUT` or `DELETE /api/v1/cocktails/{cocktailId}/reviews/me` (`ADR-002` Hard Ban 3, `RFC-001`). `details: { reason: "review_authorship_requires_google_profile" }`. | `false` |
 | `404 NOT_FOUND` | Target `cocktailId`, `reviewId`, `hideId`, caller's active Review on `DELETE .../reviews/me`, or nonexistent `userId` does not exist (never returned in place of `401`/`403`, and never returned for an existing `userId` with `0` Reviews and `0` hides on bulk delete). | `false` |

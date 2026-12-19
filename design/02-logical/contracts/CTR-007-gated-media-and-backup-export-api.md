@@ -3,9 +3,9 @@ id: CTR-007
 type: ctr
 title: "Gated Media and Backup Export API"
 altitude: logical
-status: draft
+status: approved
 owner: "@zalmb8"
-updated: 2026-12-18
+updated: 2026-12-19
 links:
   parent: [SYS-001]
   governed_by: [NFR-001, NFR-002, NFR-003, NFR-004, ADR-001, ADR-002, ADR-003, ADR-004]
@@ -42,11 +42,11 @@ All JSON responses and error envelopes conform to `ADR-004` (`/api/v1/`, `camelC
 
 1. **Auth Before `If-None-Match` and Before `404`:** Server-side credential verification and eligibility scoping **always** execute before checking `If-None-Match`, checking object existence (`404 NOT_FOUND`), or opening an R2 stream. A revoked Guest Pass, revoked/expired `API Token`, or revoked `Promotion Display Session` NEVER receives `304 Not Modified` or `404 NOT_FOUND`.
 2. **No Credential Mixing (`ADR-002`):** If `Authorization: Bearer` is present, the route evaluates **only** the `API Token` and never falls back to cookies.
-3. **Display Session Evaluation Order (`REV-002 [D5]`, Scope-Before-`404`):** When `hb_display` is presented on any `CTR-007` route:
-   - **Step A (Session Validity FIRST):** Verify revocation and 30-day idle expiry → fail with **`401 DISPLAY_SESSION_REVOKED | DISPLAY_SESSION_EXPIRED | DISPLAY_SESSION_INVALID`** (Display Client **MUST wipe** cache and show Pairing Code screen).
+3. **Multi-Cookie Browser Precedence & Display Session Evaluation Order (`CTR-002`, `REV-002 [D5]`, Scope-Before-`404`):** Because all `CTR-007` routes are non-Promotion routes (`isPromotionRoute: false`), `CMP-001`'s `authenticateRequest` first evaluates any **valid** unlocked `COHOST_BROWSER` or **valid** active `hb_guest_pass` (`GUEST_PASS` / `BAR_GUEST_AUTH_UNLOCKED`)—clearing any expired/revoked `hb_identity` or expired/epoch-revoked `hb_guest_pass` cookies (`Max-Age=0`)—so pairing a Co-Host's or guest's browser never breaks Catalog Viewer `thumb`/`detail` photos, avatars, or `POST /api/v1/admin/export`. Whenever no valid unlocked `COHOST_BROWSER` or `hb_guest_pass` authorizes the request and `hb_display` is present—including when a stale expired/epoch-revoked `hb_guest_pass` or `hb_identity` was just cleared or `BAR_GUEST_AUTH_LOCKED` is present on `/api/v1/media/*` (so a paired household tablet survives House Code rotation per `NFR-003`)—`hb_display` is evaluated in strict **auth-before-scope** order:
+   - **Step A (Session Validity FIRST):** Verify revocation and 30-day idle expiry (`now - COALESCE(last_check_in_at, created_at) > 30 days`) → fail with **`401 DISPLAY_SESSION_REVOKED | DISPLAY_SESSION_EXPIRED | DISPLAY_SESSION_INVALID`** (clears `hb_display`; Display Client **MUST wipe** cache and show Pairing Code screen).
    - **Step B (Promotion Deck Eligibility & Variant Scope SECOND — strictly before `404 NOT_FOUND`):**
-     - On `GET /api/v1/media/cocktails/{photoId}/{variant}`: `hb_display` is restricted strictly to **`variant === "display"`** AND `photoId` belonging to an `is_hero = true` photo of a currently eligible Promotion Deck Cocktail (`Makeable`, not `excluded`, verified via `CTR-003` & `CTR-006` in-process projections). Requesting `thumb` or `detail`, any non-Hero photo, or any ineligible/unknown `photoId` returns **`403 FORBIDDEN_SCOPE`** before any `404` existence check (preventing arbitrary `photoId` probing; Display Client **MUST NOT wipe** cache).
-     - On `GET /api/v1/media/avatars/{userId}/{avatarHash16}`: `hb_display` is restricted strictly to `(userId, avatarHash16)` of a user who currently authors at least one `visible`, `>= 4.0`-star, non-empty High-Rater Comment on a currently eligible Promotion Deck Cocktail (verified via `CTR-003`, `CTR-005`, & `CTR-006` in-process projections). Any other `userId` or avatar returns **`403 FORBIDDEN_SCOPE`** before `404 NOT_FOUND` (Display Client **MUST NOT wipe** cache).
+     - On `GET /api/v1/media/cocktails/{photoId}/{variant}`: `hb_display` is restricted strictly to **`variant === "display"`** AND `photoId` belonging to an `is_hero = true` photo of a currently eligible Promotion Deck Cocktail (`Makeable`, not `excluded`, verified via `CTR-003` `getMediaEligibility` & `CTR-006` `isCocktailExcludedFromPromotion`). Requesting `thumb` or `detail`, any non-Hero photo, or any ineligible/unknown `photoId` returns **`403 FORBIDDEN_SCOPE`** before any `404` existence check (preventing arbitrary `photoId` probing; Display Client **MUST NOT wipe** cache).
+     - On `GET /api/v1/media/avatars/{userId}/{avatarHash16}`: `hb_display` is restricted strictly to `(userId, avatarHash16)` of a user who currently authors at least one `visible`, `>= 4.0`-star, non-empty High-Rater Comment on a currently eligible Promotion Deck Cocktail (verified via `CTR-003`, `CTR-005` `getAvatarReviewVisibility`, & `CTR-006` `getExcludedCocktailIds`). Any other `userId` or avatar returns **`403 FORBIDDEN_SCOPE`** before `404 NOT_FOUND` (Display Client **MUST NOT wipe** cache).
      - On `POST /api/v1/admin/export`: active `hb_display` returns **`403 FORBIDDEN_SCOPE`** (does **not** wipe cache).
 4. **Why `POST /api/v1/admin/export` Is Strictly `COHOST_BROWSER` Only:** Per `ADR-001` §6, `ACT-003`, and `FLW-005`, bulk household backup archive export (containing both `visible` and `hidden` Reviews, retained hides, `userProfiles[]` with `googleSub`, and all media blobs) is a **Household Co-Host** browser action (or operator CLI `scripts/backup-raw.sh`). Any **`API Token` (including `admin`)** receives **`403 API_TOKEN_ACTION_FORBIDDEN`** (`details: { reason: "ADMIN_EXPORT_REQUIRES_COHOST_BROWSER" }`).
 
@@ -307,7 +307,7 @@ All non-2xx HTTP responses return `ADR-004`'s standard JSON error envelope (`{ "
 
 | HTTP Status | `error.code` | Meaning & Scope | Retryable |
 | :---: | :--- | :--- | :---: |
-| `400` | `BAD_REQUEST` | Malformed `variant` enum (`thumb`\|`detail`\|`display`) or malformed `avatarHash16` / UUID path parameter (evaluated after auth; `hb_display` scope violations return `403 FORBIDDEN_SCOPE` first). | `false` |
+| `400` | `BAD_REQUEST` | Malformed `variant` enum (`thumb`\|`detail`\|`display`) or malformed `avatarHash16` / UUID path parameter (evaluated after auth; `hb_display` scope violations return `403 FORBIDDEN_SCOPE` first), or cookie-authenticated `POST /api/v1/admin/export` failing `Origin`/`Referer` CSRF verification (`details: { reason: "csrf_origin_mismatch" }`; never overloads `403 FORBIDDEN_SCOPE`). | `false` |
 | `401` | `AUTH_REQUIRED` / `GUEST_PASS_EXPIRED` / `GUEST_PASS_REVOKED` / `COHOST_SESSION_EXPIRED` | Missing, expired, or epoch-revoked browser credential on gated media or export route (`NFR-001`; never redirects to HTML). | `false` |
 | `401` | `DISPLAY_SESSION_REVOKED` / `DISPLAY_SESSION_EXPIRED` / `DISPLAY_SESSION_INVALID` | Revoked, 30-day idle-expired, or invalid `hb_display` on any `CTR-007` route (`REV-002 [D5]`). **Display Client MUST immediately wipe cache and show pairing screen.** | `false` |
 | `401` | `API_TOKEN_INVALID` / `API_TOKEN_EXPIRED` / `API_TOKEN_REVOKED` | Missing, malformed, expired, or revoked `Authorization: Bearer` token on gated media or export route. | `false` |

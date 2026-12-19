@@ -3,9 +3,9 @@ id: DOM-004
 type: dom
 title: "Canonical Ingredient, Stocked Bottle, and Makeable State"
 altitude: logical
-status: draft
+status: approved
 owner: "@zalmb8"
-updated: 2026-12-18
+updated: 2026-12-19
 links:
   parent: [CMP-002]
   governed_by: [NFR-003, NFR-004, ADR-001, ADR-004]

@@ -3,9 +3,9 @@ id: CMP-004
 type: cmp
 title: "Promotion Mode Engine and Display Client"
 altitude: logical
-status: draft
+status: approved
 owner: "@zalmb8"
-updated: 2026-12-18
+updated: 2026-12-19
 repos: [home-bar-app]
 links:
   parent: [SYS-001]
@@ -57,7 +57,7 @@ links:
 ## Interfaces
 
 - **Exposes:**
-  - `CTR-006` (*Promotion Deck, Check-In, and Settings API*): `GET /api/v1/promotion/deck` (display check-in & deck), `GET /api/v1/promotion/preview` (Co-Host zero-token preview), and `GET`/`PUT /api/v1/promotion/settings` (Co-Host and `read`/`write`+ `API Client` settings).
+  - `CTR-006` (*Promotion Deck, Check-In, and Settings API*): External HTTP routes `GET /api/v1/promotion/deck` (display check-in & deck), `GET /api/v1/promotion/preview` (Co-Host zero-token preview), and `GET`/`PUT /api/v1/promotion/settings` (Co-Host and `read`/`write`+ `API Client` settings), plus in-process service projections consumed by `CMP-005` (`isCocktailExcludedFromPromotion(cocktailId)`, `getExcludedCocktailIds()`, and `getPromotionExportProjection()`).
 - **Consumes:**
   - `CTR-002` (*Guest Access, Auth, Pairing, and API Token API*): Server-side in-process auth/scope middleware (`hb_display`, `COHOST_BROWSER`, `API Token`), `accessEpoch` lookup, `15m`-throttled `last_check_in_at` recording, and `45-minute` Rolling QR Token minting; client-side unpaired Pairing Code challenge/claim endpoints from the TV/tablet display UI.
   - `CTR-003` (*Catalog Viewer and Search API*): Server-side in-process catalog read interface querying currently `Makeable` Cocktails, Hero Photo metadata, Required Canonical Ingredient display names, and Cocktail list for Co-Host pin/exclude selection.

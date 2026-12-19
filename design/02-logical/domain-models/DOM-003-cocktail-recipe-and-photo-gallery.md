@@ -3,9 +3,9 @@ id: DOM-003
 type: dom
 title: "Cocktail, Recipe, and Photo Gallery"
 altitude: logical
-status: draft
+status: approved
 owner: "@zalmb8"
-updated: 2026-12-18
+updated: 2026-12-19
 links:
   parent: [CMP-002]
   governed_by: [NFR-002, NFR-003, NFR-004, ADR-001, ADR-003, ADR-004]
@@ -123,9 +123,9 @@ stateDiagram-v2
 | :--- | :--- | :--- | :--- |
 | `[*]` | `NoPhotos` | `createCocktail()` | Valid `name` (case-insensitively unique), `>= 1` valid `RecipeItem` (each referencing an existing `CanonicalIngredient` and optional existing `StockedBottle` matching that ingredient, with `quantity > 0` or `null` strictly for `"top"`, `"rinse"`, `"to taste"`, `"garnish"`), `>= 1` `preparationSteps`. |
 | `NoPhotos` | `NoPhotos` | `updateCocktail()` / `replaceRecipeItems()` | Target Cocktail exists; valid unique `name` (if changed) and `>= 1` `preparationSteps` (if replaced); when `recipeItems` is provided (`PUT` or `PATCH`), `>= 1` valid `RecipeItem`s where every `ingredientId` and non-null `pinnedBottleId` exists, `pinnedBottleId` belongs to `ingredientId` (`conceptual-domain.md` Rule 2), and `quantity` obeys the unmeasured-unit allowlist. Gallery remains in `NoPhotos`. |
-| `NoPhotos` | `HasPhotos` | `uploadFirstPhoto()` | Lock parent `cocktails` row (`FOR UPDATE`); `CMP-005` (`CTR-007` `processAndUploadCocktailPhoto`) validates image (`<= 10 MB`, magic bytes, pixel cap) and uploads `thumb`/`detail`/`display` WebP derivatives; insert row with `isHero = true` (forced regardless of caller input) and `displayOrder = 0` (or caller's non-negative integer). |
+| `NoPhotos` | `HasPhotos` | `uploadFirstPhoto()` | Pre-check Cocktail existence; execute `CMP-005` (`CTR-007` `processAndUploadCocktailPhoto`) **outside** any PostgreSQL transaction (`<= 10 MB`, magic bytes, pixel cap, WebP `thumb`/`detail`/`display` upload); then inside a short PostgreSQL transaction lock parent `cocktails` row (`FOR UPDATE`), verify Cocktail still exists, and insert row with `isHero = true` (forced regardless of caller input) and `displayOrder = 0` (or caller's non-negative integer), invoking best-effort R2 key rollback if the DB commit fails. |
 | `HasPhotos` | `HasPhotos` | `updateCocktail()` / `replaceRecipeItems()` | Same field, uniqueness, `preparationSteps`, recipe-item existence, pinned-bottle-to-ingredient match, and `quantity`/unit guards as `NoPhotos` self-transition. Existing photo gallery and Hero Photo invariant remain untouched. |
-| `HasPhotos` | `HasPhotos` | `uploadAdditionalPhoto()` | Lock parent `cocktails` row (`FOR UPDATE`); existing photo count `< 20`; `CMP-005` uploads derivatives; if `displayOrder` omitted, assign `MAX(display_order) + 1`, else if requested `displayOrder` collides with an existing row, atomically shift rows with `display_order >= requested` upward by `+1` inside the deferred-constraint transaction; if `isHero = true` requested, atomically demote prior Hero Photo before inserting new Hero Photo. |
+| `HasPhotos` | `HasPhotos` | `uploadAdditionalPhoto()` | Pre-check Cocktail existence and existing photo count `< 20`; execute `CMP-005` (`CTR-007` `processAndUploadCocktailPhoto`) **outside** any PostgreSQL transaction (`<= 10 MB`, magic bytes, pixel cap, WebP `thumb`/`detail`/`display` upload); then inside a short deferred-constraint PostgreSQL transaction lock parent `cocktails` row (`FOR UPDATE`), re-verify existing photo count `< 20`, assign `MAX(display_order) + 1` if `displayOrder` omitted (else if requested `displayOrder` collides with an existing row, atomically shift rows with `display_order >= requested` upward by `+1`), atomically demote prior Hero Photo if `isHero = true` requested, and insert the new row (invoking best-effort R2 key rollback if the DB commit fails). |
 | `HasPhotos` | `HasPhotos` | `setHeroPhoto(photoId)` / `updatePhotoMetadata(photoId)` | Lock parent `cocktails` row (`FOR UPDATE`); `photoId` belongs to `cocktailId`; `PATCH` updates `altText` and/or sets `isHero = true` (atomically demoting prior Hero Photo); rejects `isHero = false` on current Hero Photo and rejects `displayOrder` mutations (`422 VALIDATION_ERROR`). |
 | `HasPhotos` | `HasPhotos` | `reorderPhotos(orderedIds)` | Lock parent `cocktails` row (`FOR UPDATE`); `orderedIds` is an exact permutation of all existing `photoId`s for `cocktailId`; reassign contiguous `displayOrder = 0..N-1` inside deferred-constraint tx (Hero flag preserved). |
 | `HasPhotos` | `HasPhotos` | `deleteNonHeroPhoto(photoId)` | Lock parent `cocktails` row (`FOR UPDATE`); target `isHero = false`; delete row and enqueue its 3 derivative keys into `media_deletion_outbox` via `CTR-007` `enqueueMediaDeletions` in same tx. |

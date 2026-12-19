@@ -3,9 +3,9 @@ id: CTR-001
 type: ctr
 title: "Google OIDC Identity Integration"
 altitude: logical
-status: draft
+status: approved
 owner: "@zalmb8"
-updated: 2026-12-18
+updated: 2026-12-19
 links:
   parent: [EXT-001]
   governed_by: [NFR-001, ADR-002, ADR-003]

@@ -3,9 +3,9 @@ id: CMP-005
 type: cmp
 title: "Gated Media and Portable Export"
 altitude: logical
-status: draft
+status: approved
 owner: "@zalmb8"
-updated: 2026-12-18
+updated: 2026-12-19
 repos: [home-bar-app]
 links:
   parent: [SYS-001]
