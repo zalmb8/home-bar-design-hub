@@ -3,7 +3,7 @@ id: REV-008
 type: rev
 title: "Review Promotion Mode and Gated Media Logical Design Pass 1"
 altitude: logical
-status: open
+status: resolved
 verdict: changes_requested
 owner: "@zalmb8"
 updated: 2026-12-18
@@ -96,18 +96,18 @@ Pass 1 advisory review of the 1,000' Logical design for Stream 4—Promotion Mod
 | REV-002 D2 | Answered | Answered in `DOM-006` (`PromotionCocktailOverride` PK + mutually exclusive `overrideType: 'pinned' \| 'excluded'`, Business Invariants 1–2), `CTR-006` (`PUT /api/v1/promotion/settings` rejecting `pinnedCocktailIds ∩ excludedCocktailIds != ∅` with `422 VALIDATION_ERROR`), and `CMP-004`, including concrete rotation defaults (`slideDurationSeconds = 15` `[5, 60]`, `rotateCommentsWithinSlide = true`, `commentRotationSeconds = 5` `[3, 20]`). |
 | REV-002 D5 | Answered | Answered in `ADR-004`, `CTR-006`, `CTR-007`, `CMP-004`, and `DOM-006`: server-side auth-before-scope evaluation emits `401 DISPLAY_SESSION_REVOKED \| DISPLAY_SESSION_EXPIRED \| DISPLAY_SESSION_INVALID` (Display Client immediately wipes cache and shows Pairing Code screen) strictly before `403 FORBIDDEN_SCOPE` (Display Client logs warning and never wipes cached slides or unpairs). *(Adjacent unpaired browser `403 PROMOTION_DISPLAY_REQUIRED` client transition tracked in `G2`.)* |
 | REV-004 D2 | Answered | Media-delivery portion answered in `ADR-003`, `CMP-005`, and `CTR-007`: `API Clients` (`read`+) download WebP derivatives directly from same-origin authenticated routes (`GET /api/v1/media/cocktails/{photoId}/{variant}` and `GET /api/v1/media/avatars/{userId}/{avatarHash16}`) via `Authorization: Bearer <token>` with `Cache-Control: private, max-age=900, must-revalidate` and auth-before-`ETag` `304` short-circuiting (`ADR-002` / `CTR-002` resolve token format, `SHA-256` hashing, and no-CLI-bootstrap rules). |
-| REV-004 D4 | Open | `/api/v1/` path versioning, `camelCase` JSON, gated OpenAPI 3.1 discovery, strict `422` non-clamping validation, and `multipart/form-data` binary photo upload encoding (`<= 10 MB`) are defined in `ADR-004`, `CTR-006`, and `CTR-007`, but `B1` remains open on `POST /api/v1/cocktails/{cocktailId}/photos` duplicate route ownership and multipart/response schema mismatch (`altText`, `isHero`, `photoId` vs. `id`) between `CTR-007` and `CTR-004` (change to `Answered` once `B1` is `Fixed`). |
-| B1 | Open | Duplicate `POST`/`DELETE /api/v1/cocktails/{cocktailId}/photos*` route ownership and incompatible request/response schemas between `CTR-007` (`CMP-005`) and `CTR-004` (`CMP-002`). |
-| B2 | Open | `CTR-006` Rolling QR URL query parameter (`?token=` vs. `CTR-002` `?t=`) mismatch and underspecified deterministic `22.5-minute` bucket parameter across `CMP-004` and `CTR-002` `mintRollingQrToken`. |
-| B3 | Open | `CMP-005` `scripts/backup-raw.sh` `pg_dump --table` email leakage vs. `user_profiles` FK dilemma, missing/mismatched `CTR-007` `data.json` schema fields across `DOM-001` & `DOM-003`–`DOM-005`, and unrestorable `UserProfile.googleSub` / soft-hide identity binding. |
-| G1 | Open | `DOM-006` offline page-reload bug in persisted `performance.now()` (`lastSuccessfulCheckInMonotonicMs`) and unspecified client vs. server clock source on `lastSuccessfulCheckInAt`. |
-| G2 | Open | Unhandled `403 PROMOTION_DISPLAY_REQUIRED` transition and stale-cache wipe in `DOM-006` State Machine 2, `CTR-006`, and `CMP-004`. |
-| G3 | Open | Missing `CTR-003`, `CTR-005`, `CTR-006` in `CMP-005` `links.consumes` (and in-process read projections), `NFR-003` in `CTR-007` `governed_by`, and `NFR-001` / `ADR-002` in `DOM-006` `governed_by`. |
-| G4 | Open | `CTR-006` `highRaterComments[].createdAt` vs. `DOM-005` `updatedAt` mismatch, underspecified `keyIngredients` derivation, and `preview` vs. `deck` schema differences. |
-| G5 | Open | `CTR-007` `DISPLAY_SESSION` scope-before-`404` and `variant` policy, `CMP-004` High-Rater avatar caching vs. `ADR-003`, and `POST /api/v1/admin/export` `admin` `API Token` authorization / quota store alignment with `ADR-001`, `ADR-004`, `ACT-003`, and `FLW-005`. |
-| S1 | Open | Guard condition for in-slide comment rotation timers when `highRaterComments.length <= 1` or `commentRotationSeconds >= slideDurationSeconds`. |
-| S2 | Open | Max-length bounds on `CTR-006` override arrays and final-entry tar ordering for `manifest.json` SHA-256 checksums in `CTR-007` / `CMP-005`. |
-| S3 | Open | Document concurrency semantics (last-write-wins vs. optimistic concurrency check) on `PUT /api/v1/promotion/settings`. |
+| REV-004 D4 | Answered | Resolved via `B1`: `CTR-004` holds sole HTTP/OpenAPI ownership of `POST`/`DELETE .../photos*` while `CTR-007` defines the in-process media processing/outbox contract and HTTP `/api/v1/media/*` + `/api/v1/admin/export`. |
+| B1 | Fixed | Removed duplicate HTTP photo upload/delete routes from `CTR-007`/`CMP-005` and defined the in-process `processAndUploadCocktailPhoto`, `ingestGoogleAvatar`, `enqueueMediaDeletions`, and `triggerOutboxDrain` service contract. |
+| B2 | Fixed | Aligned `CTR-006`/`DOM-006` Rolling QR URLs to `/enter/qr?t=<token>` and synchronized the deterministic `1350s` bucket anchor with `CTR-002`. |
+| B3 | Fixed | Updated `scripts/backup-raw.sh` (`ADR-001`, `CMP-005`, `CTR-007`) to column-filter `user_profiles` omitting `verified_email` and defined complete field-for-field `data.json`/`manifest.json` schemas preserving `googleSub` and `reviewHides`. |
+| G1 | Fixed | Kept `performance.now()` in-memory only and persisted `lastCheckInClientEpochMs = Date.now()` in `IndexedDB` with backward-clock conservative QR expiry in `DOM-006`/`CMP-004`. |
+| G2 | Fixed | Added `403 PROMOTION_DISPLAY_REQUIRED` to `* -> Unpaired [wipe()]` in `DOM-006`, `CTR-006`, and `CMP-004`. |
+| G3 | Fixed | Added `CTR-003`, `CTR-005`, `CTR-006` to `CMP-005` `consumes`, `NFR-003` to `CTR-007` `governed_by`, and `NFR-001`, `ADR-002` to `DOM-006` `governed_by`. |
+| G4 | Fixed | Standardized `highRaterComments[]` (`createdAt` + `updatedAt`), defined deterministic `keyIngredients[]` derivation, and aligned `GET /api/v1/promotion/preview` prose in `CTR-006`/`DOM-006`. |
+| G5 | Fixed | Enforced `DISPLAY_SESSION` scope-before-`404` & `variant === "display"` in `CTR-007`, aligned `CMP-004` avatar caching with `ADR-003`, and restricted `POST /api/v1/admin/export` to `COHOST_BROWSER` with in-process `2/15m` quota headers. |
+| S1 | Fixed | Guarded in-slide comment rotation timer in `DOM-006`/`CMP-004` (`rotateCommentsWithinSlide && length >= 2 && commentRotationSeconds < slideDurationSeconds`). |
+| S2 | Fixed | Added `<= 500` array caps in `CTR-006` and final-entry streaming tar ordering for `manifest.json` in `CMP-005`/`CTR-007`. |
+| S3 | Fixed | Documented concurrency semantics on `PUT /api/v1/promotion/settings` in `CTR-006`/`CMP-004`. |
 | D1 | Deferred | `EPC` / `STR` (Promotion Mode execution epic and stories) |
 | D2 | Deferred | `EPC` / `STR` (Gated Media and Portable Export execution epic and stories) |
 | D3 | Deferred | `VER` (Promotion Mode verification harness) |

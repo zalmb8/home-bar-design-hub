@@ -130,7 +130,10 @@
           "CMP-003",
           "CMP-004",
           "CMP-005",
+          "CTR-005",
           "CTR-007",
+          "DOM-001",
+          "DOM-002",
           "DOM-003",
           "DOM-004",
           "DOM-005",
@@ -167,7 +170,9 @@
           "CTR-006",
           "CTR-007",
           "DOM-001",
-          "DOM-002"
+          "DOM-002",
+          "DOM-005",
+          "DOM-006"
         ]
       }
     },
@@ -195,10 +200,12 @@
           "CTR-001",
           "CTR-003",
           "CTR-004",
+          "CTR-005",
           "CTR-006",
           "CTR-007",
           "DOM-001",
-          "DOM-003"
+          "DOM-003",
+          "DOM-005"
         ]
       }
     },
@@ -229,7 +236,11 @@
           "CTR-005",
           "CTR-006",
           "CTR-007",
+          "DOM-001",
           "DOM-002",
+          "DOM-003",
+          "DOM-004",
+          "DOM-005",
           "DOM-006"
         ]
       }
@@ -249,6 +260,8 @@
         ],
         "consumes": [
           "CTR-001",
+          "CTR-003",
+          "CTR-005",
           "CTR-007",
           "EXT-001"
         ],
@@ -261,6 +274,8 @@
           "ADR-003",
           "ADR-004",
           "NFR-001",
+          "NFR-002",
+          "NFR-003",
           "NFR-004"
         ],
         "informed_by": [
@@ -269,7 +284,8 @@
       },
       "reverse_links": {
         "affected_by": [
-          "REV-005"
+          "REV-005",
+          "REV-009"
         ],
         "children": [
           "DOM-001",
@@ -318,7 +334,8 @@
       },
       "reverse_links": {
         "affected_by": [
-          "REV-006"
+          "REV-006",
+          "REV-009"
         ],
         "children": [
           "DOM-003",
@@ -366,7 +383,8 @@
       },
       "reverse_links": {
         "affected_by": [
-          "REV-007"
+          "REV-007",
+          "REV-009"
         ],
         "children": [
           "DOM-005"
@@ -414,7 +432,8 @@
       },
       "reverse_links": {
         "affected_by": [
-          "REV-008"
+          "REV-008",
+          "REV-009"
         ],
         "children": [
           "DOM-006"
@@ -438,7 +457,10 @@
           "SYS-001"
         ],
         "consumes": [
-          "CTR-002"
+          "CTR-002",
+          "CTR-003",
+          "CTR-005",
+          "CTR-006"
         ],
         "exposes": [
           "CTR-007"
@@ -459,7 +481,8 @@
       },
       "reverse_links": {
         "affected_by": [
-          "REV-008"
+          "REV-008",
+          "REV-009"
         ]
       },
       "repos": [
@@ -487,7 +510,8 @@
       },
       "reverse_links": {
         "affected_by": [
-          "REV-005"
+          "REV-005",
+          "REV-009"
         ],
         "consumed_by": [
           "CMP-001"
@@ -520,7 +544,8 @@
       },
       "reverse_links": {
         "affected_by": [
-          "REV-005"
+          "REV-005",
+          "REV-009"
         ],
         "consumed_by": [
           "CMP-002",
@@ -551,7 +576,8 @@
           "ADR-003",
           "ADR-004",
           "NFR-001",
-          "NFR-002"
+          "NFR-002",
+          "NFR-003"
         ],
         "informed_by": [
           "RFC-001"
@@ -559,11 +585,14 @@
       },
       "reverse_links": {
         "affected_by": [
-          "REV-006"
+          "REV-006",
+          "REV-009"
         ],
         "consumed_by": [
+          "CMP-001",
           "CMP-003",
-          "CMP-004"
+          "CMP-004",
+          "CMP-005"
         ],
         "exposed_by": [
           "CMP-002"
@@ -598,7 +627,8 @@
       },
       "reverse_links": {
         "affected_by": [
-          "REV-006"
+          "REV-006",
+          "REV-009"
         ],
         "exposed_by": [
           "CMP-002"
@@ -619,9 +649,12 @@
           "SYS-001"
         ],
         "governed_by": [
+          "ADR-001",
           "ADR-002",
+          "ADR-003",
           "ADR-004",
           "NFR-001",
+          "NFR-002",
           "NFR-003",
           "NFR-004"
         ],
@@ -631,11 +664,14 @@
       },
       "reverse_links": {
         "affected_by": [
-          "REV-007"
+          "REV-007",
+          "REV-009"
         ],
         "consumed_by": [
+          "CMP-001",
           "CMP-002",
-          "CMP-004"
+          "CMP-004",
+          "CMP-005"
         ],
         "exposed_by": [
           "CMP-003"
@@ -670,7 +706,11 @@
       },
       "reverse_links": {
         "affected_by": [
-          "REV-008"
+          "REV-008",
+          "REV-009"
+        ],
+        "consumed_by": [
+          "CMP-005"
         ],
         "exposed_by": [
           "CMP-004"
@@ -697,6 +737,7 @@
           "ADR-004",
           "NFR-001",
           "NFR-002",
+          "NFR-003",
           "NFR-004"
         ],
         "informed_by": [
@@ -705,7 +746,8 @@
       },
       "reverse_links": {
         "affected_by": [
-          "REV-008"
+          "REV-008",
+          "REV-009"
         ],
         "consumed_by": [
           "CMP-001",
@@ -732,15 +774,18 @@
           "CMP-001"
         ],
         "governed_by": [
+          "ADR-001",
           "ADR-002",
           "ADR-003",
+          "ADR-004",
           "NFR-001",
           "NFR-004"
         ]
       },
       "reverse_links": {
         "affected_by": [
-          "REV-005"
+          "REV-005",
+          "REV-009"
         ]
       }
     },
@@ -758,6 +803,7 @@
           "CMP-001"
         ],
         "governed_by": [
+          "ADR-001",
           "ADR-002",
           "ADR-004",
           "NFR-001",
@@ -770,7 +816,8 @@
       },
       "reverse_links": {
         "affected_by": [
-          "REV-005"
+          "REV-005",
+          "REV-009"
         ]
       }
     },
@@ -790,6 +837,7 @@
         "governed_by": [
           "ADR-001",
           "ADR-003",
+          "ADR-004",
           "NFR-002",
           "NFR-003",
           "NFR-004"
@@ -797,7 +845,8 @@
       },
       "reverse_links": {
         "affected_by": [
-          "REV-006"
+          "REV-006",
+          "REV-009"
         ]
       }
     },
@@ -816,13 +865,15 @@
         ],
         "governed_by": [
           "ADR-001",
+          "ADR-004",
           "NFR-003",
           "NFR-004"
         ]
       },
       "reverse_links": {
         "affected_by": [
-          "REV-006"
+          "REV-006",
+          "REV-009"
         ]
       }
     },
@@ -841,6 +892,9 @@
         ],
         "governed_by": [
           "ADR-001",
+          "ADR-002",
+          "ADR-003",
+          "ADR-004",
           "NFR-001",
           "NFR-003",
           "NFR-004"
@@ -848,7 +902,8 @@
       },
       "reverse_links": {
         "affected_by": [
-          "REV-007"
+          "REV-007",
+          "REV-009"
         ]
       }
     },
@@ -867,14 +922,17 @@
         ],
         "governed_by": [
           "ADR-001",
+          "ADR-002",
           "ADR-004",
+          "NFR-001",
           "NFR-003",
           "NFR-004"
         ]
       },
       "reverse_links": {
         "affected_by": [
-          "REV-008"
+          "REV-008",
+          "REV-009"
         ]
       }
     },
@@ -1135,6 +1193,7 @@
           "DOM-001",
           "DOM-002",
           "DOM-005",
+          "DOM-006",
           "EXT-001",
           "FLW-001",
           "FLW-002",
@@ -1168,12 +1227,14 @@
           "ACT-001",
           "ACT-002",
           "ACT-003",
+          "CMP-001",
           "CMP-002",
           "CMP-003",
           "CMP-004",
           "CMP-005",
           "CTR-003",
           "CTR-004",
+          "CTR-005",
           "CTR-006",
           "CTR-007",
           "DOM-003",
@@ -1198,14 +1259,17 @@
       "links": {},
       "reverse_links": {
         "governs": [
+          "CMP-001",
           "CMP-002",
           "CMP-003",
           "CMP-004",
           "CMP-005",
           "CTR-002",
+          "CTR-003",
           "CTR-004",
           "CTR-005",
           "CTR-006",
+          "CTR-007",
           "DOM-002",
           "DOM-003",
           "DOM-004",
@@ -1366,7 +1430,7 @@
       "type": "rev",
       "title": "Review Access, Identity, and Pairing Logical Design Pass 1",
       "altitude": "logical",
-      "status": "open",
+      "status": "resolved",
       "owner": "@zalmb8",
       "updated": "2026-12-18",
       "path": "design/governance/reviews/REV-005-review-access-identity-and-pairing-logical-design-pass-1.md",
@@ -1387,7 +1451,7 @@
       "type": "rev",
       "title": "Review Catalog and Inventory Logical Design Pass 1",
       "altitude": "logical",
-      "status": "open",
+      "status": "resolved",
       "owner": "@zalmb8",
       "updated": "2026-12-18",
       "path": "design/governance/reviews/REV-006-review-catalog-and-inventory-logical-design-pass-1.md",
@@ -1408,7 +1472,7 @@
       "type": "rev",
       "title": "Review Reviews and Moderation Logical Design Pass 1",
       "altitude": "logical",
-      "status": "open",
+      "status": "resolved",
       "owner": "@zalmb8",
       "updated": "2026-12-18",
       "path": "design/governance/reviews/REV-007-review-reviews-and-moderation-logical-design-pass-1.md",
@@ -1427,7 +1491,7 @@
       "type": "rev",
       "title": "Review Promotion Mode and Gated Media Logical Design Pass 1",
       "altitude": "logical",
-      "status": "open",
+      "status": "resolved",
       "owner": "@zalmb8",
       "updated": "2026-12-18",
       "path": "design/governance/reviews/REV-008-review-promotion-mode-and-gated-media-logical-design-pass-1.md",
@@ -1437,6 +1501,40 @@
           "CMP-005",
           "CTR-006",
           "CTR-007",
+          "DOM-006"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "changes_requested"
+    },
+    "REV-009": {
+      "id": "REV-009",
+      "type": "rev",
+      "title": "Review 1,000ft Logical Design Pass 2",
+      "altitude": "logical",
+      "status": "open",
+      "owner": "@zalmb8",
+      "updated": "2026-12-18",
+      "path": "design/governance/reviews/REV-009-review-1-000ft-logical-design-pass-2.md",
+      "links": {
+        "affects": [
+          "CMP-001",
+          "CMP-002",
+          "CMP-003",
+          "CMP-004",
+          "CMP-005",
+          "CTR-001",
+          "CTR-002",
+          "CTR-003",
+          "CTR-004",
+          "CTR-005",
+          "CTR-006",
+          "CTR-007",
+          "DOM-001",
+          "DOM-002",
+          "DOM-003",
+          "DOM-004",
+          "DOM-005",
           "DOM-006"
         ]
       },

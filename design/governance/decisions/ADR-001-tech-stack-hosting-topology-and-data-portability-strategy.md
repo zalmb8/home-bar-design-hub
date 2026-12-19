@@ -165,7 +165,7 @@ home-bar-backup-YYYY-MM-DDTHH-MM-SSZ.tar.gz
 
 #### Database & Object-Store Escape Hatch (Secondary — Operator CLI)
 
-- The implementation repo provides a single-command CLI script (`scripts/backup-raw.sh`) that runs `pg_dump` strictly on the allowlisted domain tables (`--table=...`, omitting all auth/secret tables) into standard plain SQL alongside an S3/R2 sync of `media/`, ensuring full recoverability even if the web app is offline.
+- The implementation repo provides a single-command CLI script (`scripts/backup-raw.sh`) that runs `pg_dump` strictly on the allowlisted non-PII domain tables (`--table=...`, omitting all auth/secret tables) alongside a column-filtered SQL `COPY (SELECT id, google_sub, display_name, avatar_hash16, created_at, updated_at FROM user_profiles)` projection (omitting `verified_email` so `reviews`/`review_hides` foreign keys remain restorable with zero email leakage) and an S3/R2 sync of `media/`, ensuring full recoverability even if the web app is offline.
 
 #### Explicitly Excluded Ephemeral Secrets & Credentials (`NFR-001`, `NFR-004`)
 

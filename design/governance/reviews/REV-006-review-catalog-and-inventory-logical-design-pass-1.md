@@ -3,7 +3,7 @@ id: REV-006
 type: rev
 title: "Review Catalog and Inventory Logical Design Pass 1"
 altitude: logical
-status: open
+status: resolved
 verdict: changes_requested
 owner: "@zalmb8"
 updated: 2026-12-18
@@ -68,19 +68,19 @@ Pass 1 advisory review of Stream 2 (Catalog and Inventory), evaluated against `g
 
 | Finding | Status | Notes / Linked QST or ADR |
 | :--- | :--- | :--- |
-| B1 | Open | Duplicate HTTP route ownership and conflicting request/response schemas between `CTR-004` (`CMP-002`) and `CTR-007` (`CMP-005`) on `POST` and `DELETE /api/v1/cocktails/{cocktailId}/photos*`. |
-| G1 | Open | `CTR-003` brand-search universal stock quantifier bug (`Every` vs. `At least one`), multi-`RecipeItem` predicate wording, and undefined `matchedBottles[]` item schema (`REV-002 [D3]`). |
-| G2 | Open | Missing `CTR-004` ingredient/bottle request/response schemas and `RecipeItem.quantity` nullability rules, missing `CTR-003` `GET /api/v1/ingredients` `includeBottles=false` schema, and missing `CTR-003` in-process read projections for `CMP-003`/`CMP-004`. |
-| G3 | Open | Contradiction between `CMP-002` concurrent-Review deletion guard claim and `CTR-004`'s boolean-only `?confirmDeleteReviews=true` parameter (`REV-004 [D6]`). |
-| G4 | Open | Unspecified `UNIQUE (cocktail_id, display_order)` collision handling on single-photo `POST`/`PATCH`, and `CMP-002` `aggregateRating: null` fallback vs. `CTR-003` non-null object schema. |
-| G5 | Open | `CTR-004` `403 FORBIDDEN_SCOPE` CSRF overload (`ADR-004`), omitted `2xx` `X-RateLimit-*` headers (`REV-004 [D3]`), and omitted `DOM-003`/`DOM-004` state machine self-transitions. |
-| S1 | Open | Server-side filter case/whitespace normalization and boolean query validation polish in `CTR-003` and `CTR-004`. |
-| S2 | Open | Uniform `DELETE` response summary, `sessionStorage` draft cleanup on logout/`403`, and optional `governed_by` links. |
+| B1 | Fixed | Consolidated sole HTTP & OpenAPI ownership of `/api/v1/cocktails/{cocktailId}/photos*` in `CMP-002`/`CTR-004` (with `503` semaphore backpressure) and scoped `CTR-007` to its in-process binary/outbox contract. |
+| G1 | Fixed | Fixed `CTR-003` `makeableOnly=true` brand-search existential stock quantifier, per-`RecipeItem` cross-bottle predicate, and `matchedBottles[]` item schema (`REV-002 [D3]`). |
+| G2 | Fixed | Completed `CTR-004` ingredient/bottle schemas and `RecipeItem.quantity` nullability/FK errors, `CTR-003` `GET /api/v1/ingredients` `bottles: StockedBottle[] \| null`, and `CTR-003` in-process read/export projections. |
+| G3 | Fixed | Added optional `expectedReviewCount` guard alongside `?confirmDeleteReviews=true` on `DELETE /api/v1/cocktails/{cocktailId}` in `CTR-004` and `CMP-002` (`REV-004 [D6]`). |
+| G4 | Fixed | Specified atomic `displayOrder` shift on `POST`, scoped `PATCH` to `{ isHero?, altText? }` (`PUT .../order` for reorders), and made `CMP-002` fail closed with `503` on DB failure (`CTR-003` non-null `aggregateRating`). |
+| G5 | Fixed | Removed `FORBIDDEN_SCOPE` CSRF overload in `CTR-004`, added `2xx` `X-RateLimit-*` headers, and added `DOM-003`/`DOM-004` state machine self-transitions. |
+| S1 | Fixed | Added filter normalization, empty-search normalization, valid nonexistent UUID list semantics, and boolean query validation in `CTR-003`/`CTR-004`. |
+| S2 | Fixed | Added `200 OK` deletion summary on `DELETE /api/v1/ingredients/{id}`, logout/`403` `sessionStorage` cleanup, and `governed_by` symmetry links (`CTR-003`, `DOM-003`, `DOM-004`). |
 | D1 | Deferred | `EPC` / `STR` (Catalog and Inventory execution epic and stories) |
 | D2 | Deferred | `VER` (Catalog and Inventory API and domain verification harness) |
 | D3 | Deferred | `VER` (Catalog Viewer and Co-Host UI verification harness) |
 | REV-002 D1 | Answered | `DOM-003` Business Invariant 5 and `deleteHeroPhoto` transition atomically auto-promote the remaining photo with the lowest `displayOrder` (tie-break `createdAt ASC, id ASC`) to `isHero = true` inside the `FOR UPDATE` deletion transaction (`[B1]` reconciles the HTTP delete response field name between `CTR-004` and `CTR-007`). |
-| REV-002 D3 | Open | Addressed in `CTR-003` Brand-Name Search Matching Semantics, pending `[G1]` (fix `makeableOnly=true` multi-bottle `Every` quantifier bug, per-`RecipeItem` cross-bottle wording, and missing `matchedBottles[]` item schema). |
-| REV-004 D3 | Open | `CTR-003` and `CTR-004` adopt `ADR-004` per-token quotas (`120/min` reads, `30/min` mutations, `10/min` uploads) and `5m` `last_used_at` write-throttling, pending `[G5]` (`CTR-004` `2xx` `X-RateLimit-*` response headers). |
-| REV-004 D4 | Open | `CTR-003` and `CTR-004` adopt `ADR-004` `/api/v1/`, `camelCase`, strict `limit`/`offset` pagination, multi-value filters, `multipart/form-data` uploads, and gated OpenAPI 3.1 conventions, pending `[B1]` (conflicting `POST .../photos` multipart schema/ownership with `CTR-007`) and `[G2]` (missing `CTR-003`/`CTR-004` endpoint and field schemas). |
-| REV-004 D6 | Open | `CTR-004` specifies `409 CONFIRMATION_REQUIRED` via `?confirmDeleteReviews=true` on `DELETE /api/v1/cocktails/{cocktailId}` when total `reviewCount >= 1`, pending `[G3]` (reconcile `CMP-002`'s mid-confirmation concurrent-Review race guarantee with `CTR-004`'s boolean-only guard). |
+| REV-002 D3 | Answered | Answered in `CTR-003` Brand-Name Search Matching Semantics (`G1` fixed: existential `makeableOnly=true` stock quantifier, per-`RecipeItem` predicate, and `matchedBottles[]` schema). |
+| REV-004 D3 | Answered | Answered in `CTR-003` and `CTR-004` (`G5` fixed: `2xx` `X-RateLimit-*` headers added alongside `ADR-004` quotas and `5m` `last_used_at` throttling). |
+| REV-004 D4 | Answered | Answered in `CTR-003` and `CTR-004` (`B1` and `G2` fixed: sole HTTP photo ownership and complete ingredient/bottle/recipe schemas). |
+| REV-004 D6 | Answered | Answered in `CTR-004` and `CMP-002` (`G3` fixed: `?confirmDeleteReviews=true` + optional `expectedReviewCount` guard returning `409 CONFIRMATION_REQUIRED`). |

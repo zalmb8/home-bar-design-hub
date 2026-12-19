@@ -57,7 +57,7 @@ To permanently separate revoked/expired display wipe signals (`NFR-003`) from no
      - Any non-deck endpoint (`preview`, `settings`, or any other Home Bar route) → **`403 FORBIDDEN_SCOPE`** (cookie preserved; client **MUST NOT wipe** cached slides or unpair).
 3. **Else (Browser Session or Unauthenticated path):**
    - On `GET /api/v1/promotion/deck`:
-     - Valid `hb_guest_pass` or `hb_identity` (Bar Guest or Co-Host without `hb_display`) → **`403 PROMOTION_DISPLAY_REQUIRED`** (zero Cocktail data, zero Rolling QR Tokens minted).
+     - Valid `hb_guest_pass` or `hb_identity` (Bar Guest or Co-Host without `hb_display`) → **`403 PROMOTION_DISPLAY_REQUIRED`** (zero Cocktail data, zero Rolling QR Tokens minted; Display Client **MUST wipe** any stale local cache and render the unpaired Pairing Code screen).
      - No valid credential → **`401 DISPLAY_SESSION_INVALID`**.
    - On `GET /api/v1/promotion/preview`, `GET/PUT /api/v1/promotion/settings`:
      - Missing/expired `hb_identity` → **`401 AUTH_REQUIRED`** (or `401 COHOST_SESSION_EXPIRED`).
@@ -108,9 +108,10 @@ Replaces rotation defaults and the full pin/exclude override sets atomically (`D
 - `rotationSettings.slideDurationSeconds`: required integer in `[5, 60]` (no clamping).
 - `rotationSettings.rotateCommentsWithinSlide`: required boolean.
 - `rotationSettings.commentRotationSeconds`: required integer in `[3, 20]` (no clamping).
-- `pinnedCocktailIds`: required array of unique UUIDv7 strings referencing existing Cocktails (array position defines `pinOrder: 0..N-1`).
-- `excludedCocktailIds`: required array of unique UUIDv7 strings referencing existing Cocktails.
+- `pinnedCocktailIds`: required array of `<= 500` unique UUIDv7 strings referencing existing Cocktails (array position defines `pinOrder: 0..N-1`; exceeding `500` items fails fast at Zod validation with `422 VALIDATION_ERROR`).
+- `excludedCocktailIds`: required array of `<= 500` unique UUIDv7 strings referencing existing Cocktails (exceeding `500` items fails fast at Zod validation with `422 VALIDATION_ERROR`).
 - **Mutual exclusion (`REV-002 [D2]`):** `pinnedCocktailIds ∩ excludedCocktailIds` MUST be empty; any overlapping `cocktailId` fails the entire request with `422 VALIDATION_ERROR`.
+- **Concurrency semantics:** Default behavior is atomic **last-write-wins** (the `PUT` replaces rotation defaults and override rows inside one PostgreSQL transaction). Callers MAY optionally supply an optimistic concurrency token via the `If-Match: "<updatedAt>"` header or optional request body field `expectedUpdatedAt` (ISO-8601 UTC string); if supplied and it does not match the current `promotion_mode_settings.updated_at`, the server aborts with **`409 CONFLICT`** (`details: { currentUpdatedAt }`).
 - Pinning a Cocktail that is currently un-Makeable or has 0 photos is **valid** (`200 OK`); the response surfaces it under `ineligiblePinnedCocktails` so the caller receives immediate eligibility feedback (`FLW-004`).
 
 ## Response / Ack Schema
@@ -131,7 +132,7 @@ On `200 OK`:
     "rotateCommentsWithinSlide": true,
     "commentRotationSeconds": 5
   },
-  "standbyQrUrl": "https://bar.example.com/enter/qr?token=qr1.eyJ2IjoxLCJlcCI6NCwiZHNpZCI6IjAxOWIzMi4uLiIsImNpZCI6bnVsbH0.sig",
+  "standbyQrUrl": "https://bar.example.com/enter/qr?t=qr1.eyJ2IjoxLCJlcCI6NCwiZHNpZCI6IjAxOWIzMi4uLiIsImNpZCI6bnVsbH0.sig",
   "slides": [
     {
       "cocktailId": "019b31a4-7b20-7c10-9c42-1a2b3c4d5e6f",
@@ -153,28 +154,31 @@ On `200 OK`:
       "highRaterComments": [
         {
           "reviewId": "019b31c2-3310-7f01-9a12-112233445566",
+          "cocktailId": "019b31a4-7b20-7c10-9c42-1a2b3c4d5e6f",
           "rating": 5.0,
           "comment": "Balanced and ice cold—best Negroni on the block!",
-          "reviewerDisplayName": "Alex Rivera",
-          "reviewerAvatarUrl": "/api/v1/media/avatars/019b3001-0000-7000-8000-000000000002/a1b2c3d4e5f60718",
-          "createdAt": "2026-12-15T02:14:00Z"
+          "authorDisplayName": "Alex Rivera",
+          "authorAvatarUrl": "/api/v1/media/avatars/019b3001-0000-7000-8000-000000000002/a1b2c3d4e5f60718",
+          "createdAt": "2026-12-15T02:14:00Z",
+          "updatedAt": "2026-12-16T18:05:00Z"
         }
       ],
-      "qrUrl": "https://bar.example.com/enter/qr?token=qr1.eyJ2IjoxLCJlcCI6NCwiZHNpZCI6IjAxOWIzMi4uLiIsImNpZCI6IjAxOWIzMWE0Li4uIn0.sig"
+      "qrUrl": "https://bar.example.com/enter/qr?t=qr1.eyJ2IjoxLCJlcCI6NCwiZHNpZCI6IjAxOWIzMi4uLiIsImNpZCI6IjAxOWIzMWE0Li4uIn0.sig"
     }
   ]
 }
 ```
 
 *Notes:*
+- **Rolling QR URL & Deterministic `1350s` Bucket Anchor:** `standbyQrUrl` and `slides[].qrUrl` are sourced directly from `CTR-002` `mintRollingQrTokensForDeck` `redeemUrl` using query parameter **`?t=<token>`** (`/enter/qr?t=<token>`). Token lifetimes anchor deterministically to `bucketId = Math.floor(unixSeconds / 1350)`, `iat = bucketId * 1350`, `exp = iat + 2700`, and `(accessEpoch, bucketId)` is hashed into `ETag` (`deckVersion`) alongside slide order, Hero Photo IDs, aggregate ratings, High-Rater Comments (including `updatedAt`), and `rotationSettings`. Remaining TTL stays within `[22.5m, 45m]` (`[1350s, 2700s]`), unchanged `30s` check-ins cleanly return `304 Not Modified`, and `accessEpoch` increments rotate tokens immediately (`ADR-002`, `ADR-004`).
+- **`keyIngredients[]` Derivation:** Projected deterministically from Required `RecipeItem`s only (`isRequired === true`), ordered by `displayOrder ASC`, displaying `StockedBottle.brandName` when `pinnedBottleId !== null` else `CanonicalIngredient.name`, deduplicated preserving first occurrence, and capped at the top `6` entries.
+- **`highRaterComments[]` Alignment:** Matches `CTR-005`/`DOM-005` (`{ reviewId, cocktailId, rating, comment, authorDisplayName, authorAvatarUrl, createdAt, updatedAt }`), sorted by `rating DESC, updatedAt DESC, reviewId ASC`, with `updatedAt` hashed into `ETag` so edited Reviews propagate on the next check-in. When a reviewer has no stored avatar copy, `authorAvatarUrl` is `null` (client renders a deterministic initials badge).
 - When `aggregateRating.reviewCount === 0`, `averageRating` is `null` (client renders `"Be the first to rate!"`).
-- When a reviewer has no stored avatar copy, `reviewerAvatarUrl` is `null` (client renders an initials badge).
 - When `slides` is `[]`, the display renders the standby welcome screen using `standbyQrUrl`.
-- `qrTokenExpiresAt` reflects the `45-minute` Rolling QR Token bucket (`ADR-002`); the server rotates the bucket once remaining TTL drops below `50%` (`~22.5 minutes`) or immediately on `accessEpoch` increment (`ADR-004`).
 
 ### 2. `GET /api/v1/promotion/preview` — `200 OK`
 
-Identical slide ordering and structure to `GET /api/v1/promotion/deck`, **except zero Rolling QR Tokens are minted** (`qrTokenExpiresAt: null`, `standbyQrUrl: null`, every slide's `qrUrl: null`) and `ineligiblePinnedCocktails` is included for Co-Host visibility (`FLW-004`):
+Shares the identical deterministic slide ordering and core slide attributes (`cocktailId`, `name`, `description`, `isPinned`, `tags`, `keyIngredients`, `aggregateRating`, `highRaterComments[]`) as `GET /api/v1/promotion/deck`, with preview-specific envelope and media fields: replaces `deckVersion` / `serverTime` with `generatedAt`, `eligibleCount`, and `excludedCount`; adds `heroPhoto.thumbUrl` alongside `displayUrl` for Co-Host thumbnail previews; mints **zero Rolling QR Tokens** (`qrTokenExpiresAt: null`, `standbyQrUrl: null`, every slide's `qrUrl: null`); and appends `ineligiblePinnedCocktails` for Co-Host visibility (`FLW-004`):
 
 ```json
 {
@@ -263,11 +267,12 @@ All error responses use the standard `ADR-004` JSON error envelope (`{ "error": 
 | `401` | `AUTH_REQUIRED` / `COHOST_SESSION_EXPIRED` | Missing or expired browser session on `preview` or `settings`. | `false` |
 | `401` | `API_TOKEN_INVALID` / `API_TOKEN_EXPIRED` / `API_TOKEN_REVOKED` | Missing, malformed, expired, or revoked `Authorization: Bearer` token. | `false` |
 | `403` | `FORBIDDEN_SCOPE` | Valid, active `hb_display` called `preview`, `settings`, or any non-Promotion endpoint (`REV-002 [D5]`). **Display Client MUST NOT wipe cache or unpair.** | `false` |
-| `403` | `PROMOTION_DISPLAY_REQUIRED` | Browser holding `Guest Pass` or `Co-Host` session called `GET /api/v1/promotion/deck` (`NFR-001`). | `false` |
+| `403` | `PROMOTION_DISPLAY_REQUIRED` | Browser holding `Guest Pass` or `Co-Host` session (without `hb_display`) called `GET /api/v1/promotion/deck` (`NFR-001`). **Display Client MUST immediately wipe any stale local cache and render the unpaired Pairing Code screen.** | `false` |
 | `403` | `API_TOKEN_ACTION_FORBIDDEN` | Any `API Token` (including `admin`) called `GET /api/v1/promotion/deck` or `GET /api/v1/promotion/preview` (`NFR-001`, Hard Ban 2). `details: { reason: "PROMOTION_MODE_FORBIDDEN" }`. | `false` |
 | `403` | `API_TOKEN_INSUFFICIENT_SCOPE` | `read`-scoped `API Token` called `PUT /api/v1/promotion/settings`. `details: { requiredScope: "write", actualScope: "read" }`. | `false` |
 | `403` | `FORBIDDEN_COHOST_REQUIRED` | Non-allowlisted Google user or Bar Guest called `preview` or `settings`. | `false` |
-| `422` | `VALIDATION_ERROR` | `rotationSettings` out of bounds (`slideDurationSeconds` outside `[5, 60]` or `commentRotationSeconds` outside `[3, 20]`), unknown `cocktailId`, duplicate IDs, or a `cocktailId` present in both `pinnedCocktailIds` and `excludedCocktailIds` (`REV-002 [D2]`). `details: { fields: [...] }`. | `false` |
+| `409` | `CONFLICT` | Optional `If-Match` / `expectedUpdatedAt` optimistic concurrency token on `PUT /api/v1/promotion/settings` did not match current `updatedAt`. `details: { currentUpdatedAt }`. | `false` |
+| `422` | `VALIDATION_ERROR` | `rotationSettings` out of bounds (`slideDurationSeconds` outside `[5, 60]` or `commentRotationSeconds` outside `[3, 20]`), `pinnedCocktailIds` or `excludedCocktailIds` exceeding `500` items, unknown `cocktailId`, duplicate IDs, or a `cocktailId` present in both `pinnedCocktailIds` and `excludedCocktailIds` (`REV-002 [D2]`). `details: { fields: [...] }`. | `false` |
 | `429` | `RATE_LIMITED` | Exceeded `10 req/min` per `displaySessionId` on `deck`, or per-token quota on `settings`. Includes `Retry-After` and `details: { retryAfterSeconds, bucket }`. Display backs off silently without wiping. | `true` |
 | `500` / `503` / `504` | `INTERNAL_ERROR` / `SERVICE_UNAVAILABLE` / `GATEWAY_TIMEOUT` | Transient backend or PostgreSQL failure. Display keeps rotating cached slides and backs off `15s → 30s → 60s → 120s` (`NFR-003`). | `true` |
 

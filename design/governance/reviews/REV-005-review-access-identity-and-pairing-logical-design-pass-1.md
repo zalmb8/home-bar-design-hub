@@ -3,7 +3,7 @@ id: REV-005
 type: rev
 title: "Review Access, Identity, and Pairing Logical Design Pass 1"
 altitude: logical
-status: open
+status: resolved
 verdict: changes_requested
 owner: "@zalmb8"
 updated: 2026-12-18
@@ -65,19 +65,19 @@ Pass 1 advisory review of the Stream 1 logical design slice (**Access, Identity,
 ## Resolution Log
 | Finding | Status | Notes / Linked QST or ADR |
 | :--- | :--- | :--- |
-| B1 | Open | Reconcile `/enter/qr` query param (`t` vs. `token` in `CTR-006`) and define `22.5m` deterministic bucket quantization on `CTR-002` `mintRollingQrToken` / `DOM-002` for `ADR-004` `ETag` / `304` stability. |
-| B2 | Open | Reconcile guest `UserProfile` purge workflow (`CTR-002` vs. `CTR-005`), add missing in-process `CTR-002` callbacks/projections/`routePolicy` fields, declare `CMP-001` `consumes` links, and lock `DOM-001` single-writer boundary with `CMP-005`. |
-| G1 | Open | Specify multi-cookie browser resolution precedence (`hb_display` + `hb_identity` on paired Co-Host browsers; `BAR_GUEST_AUTH` with vs. without active `hb_guest_pass`) in `CMP-001` and `CTR-002`. |
-| G2 | Open | Add `GuestAccessPolicy` Mermaid state machine, transition table, and fresh-install/post-restore bootstrap lifecycle (plus `IdleExpired`/`Expired` → `Revoked` edges) in `DOM-002` and `CMP-001`. |
-| G3 | Open | Complete `CTR-002` schemas (`pairings/claim` pending shape & polling limit, null `accessEpoch`/gated `avatarUrl` when locked, nullable `guestPassExpiresAt`/`houseCode`, browser-route `403`/`429` rules). |
-| S1 | Open | Optional `governed_by` link symmetry (`NFR-002`, `NFR-003` on `CMP-001`; `ADR-001`, `ADR-004` on `DOM-001`; `ADR-001` on `DOM-002`). |
-| S2 | Open | Optional default sort order on `displays`/`tokens` lists, `tok401:<ip>` header attribution note, and `firstCheckIn` guard cleanup. |
+| B1 | Fixed | Reconciled `/enter/qr?t=<token>` across `CTR-002`/`DOM-002`/`CTR-006` and specified `1350s` deterministic bucket quantization on `mintRollingQrTokensForDeck`. |
+| B2 | Fixed | Locked explicit two-step guest `UserProfile` purge (`CTR-005` → `CTR-002`), added `CTR-002` internal projections/`routePolicy` fields, declared `CMP-001` `consumes` links, and locked `DOM-001` single-writer avatar boundary. |
+| G1 | Fixed | Specified route-aware multi-cookie browser precedence (`hb_display` vs. `hb_identity`/`hb_guest_pass`), local unpair, and explicit `principalType` enum values in `CMP-001` and `CTR-002`. |
+| G2 | Fixed | Added `GuestAccessPolicy` Mermaid state machine, transition table, startup/post-restore bootstrap lifecycle, and `IdleExpired`/`Expired` → `Revoked` edges in `DOM-002` and `CMP-001`. |
+| G3 | Fixed | Completed `CTR-002` schemas (`pairings/claim` pending shape & polling limit, null `accessEpoch`/gated `avatarUrl` when locked, nullable `guestPassExpiresAt`/`houseCode`, browser-route `403`/`429` rules). |
+| S1 | Fixed | Added `NFR-002`, `NFR-003` to `CMP-001`; `ADR-001`, `ADR-004` to `DOM-001`; `ADR-001` to `DOM-002`. |
+| S2 | Fixed | Added default sort order on `displays`/`tokens`, `tok401:<ip>` header attribution rule, and nullable initial `lastCheckInAt` with `COALESCE(lastCheckInAt, createdAt)`. |
 | D1 | Deferred | `EPC` / `STR` (Access, Identity, and Pairing epic and stories) |
 | D2 | Deferred | `STR` (Emergency revocation CLI story) |
 | D3 | Deferred | `VER` (Access, Identity, and Pairing verification harness) |
 | REV-002 D4 | Answered | Answered in `ADR-002` §3.2, `CMP-001`, `CTR-002` (`GET /enter/qr`, `GET /enter/invite`, `POST /api/v1/auth/house-code`), and `DOM-002` Business Invariant 2: re-redeeming a valid entry token or House Code issues a fresh 24-hour `hb_guest_pass` (while preserving `COHOST_BROWSER` without downgrade). |
 | REV-002 D5 | Answered | Auth boundary answered in `ADR-004` §2.2, `CMP-001`, `CTR-002` (`authenticateRequest`), and `DOM-002` Business Invariant 4: `hb_display` validity, revocation, and 30-day idle expiry (`401 DISPLAY_SESSION_*` → wipe cache) are always evaluated before endpoint scope (`403 FORBIDDEN_SCOPE` → keep rotating). Multi-cookie browser coexistence is tracked under `G1`. |
-| REV-002 D6 | Open | `DOM-001` Business Invariant 7 and `CTR-002` (`DELETE /api/v1/users/{userId}?confirm=true`) define the guest `UserProfile` purge and export-exclusion policy, but cross-stream orchestration and missing `CTR-002` in-process callbacks conflict with `CMP-003` / `CTR-005` / `DOM-005`; raised as `B2`. |
+| REV-002 D6 | Answered | Reconciled in `DOM-001` Invariant 7, `CTR-002` (`DELETE /api/v1/users/{userId}?confirm=true`), and `CTR-005`/`DOM-005` (`ON DELETE RESTRICT` + explicit two-step purge; `B2` fixed). |
 | REV-004 D1 | Answered | Answered in `ADR-002` §5.1, `CMP-001`, `CTR-002` (`POST /api/v1/tokens`), and `DOM-002` (`ApiToken` & Invariant 6): `365-day` maximum lifetime cap, `90-day` default TTL, strict `[1h, 365d]` custom bounds (`422` outside range), and zero idle expiry. |
 | REV-004 D2 | Answered | Answered in `ADR-002` §5.2, `ADR-003` §4, `CMP-001`, `CTR-002`, `DOM-002` (`ApiToken`), and `CTR-007`: HTTPS-only `Authorization: Bearer` (`hb_tok_<8-char-base62>_<43-char-base64url>`), `SHA-256` non-reversible hashing, same-origin authenticated `/api/v1/media/*` delivery, and zero CLI bootstrap minting helper. |
 | REV-004 D3 | Answered | Answered in `ADR-004` §3, `CMP-001`, `CTR-002` (*Rate-Limit Buckets & Write-Throttling Policy*), and `DOM-002`: PostgreSQL `rate_limit_buckets` for brute-force/`401` limits (`<= 20 / 15m` invalid token attempts), in-process LRU quotas (`120/min` reads, `30/min` mutations) with `X-RateLimit-*` + `Retry-After`, and `5m` `lastUsedAt` (`15m` `lastCheckInAt`/`lastSeenAt`) conditional write-throttling (`routePolicy` wiring for sibling special buckets is included in `B2`). |

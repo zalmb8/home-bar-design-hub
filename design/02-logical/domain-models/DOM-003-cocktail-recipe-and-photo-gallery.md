@@ -8,7 +8,7 @@ owner: "@zalmb8"
 updated: 2026-12-18
 links:
   parent: [CMP-002]
-  governed_by: [NFR-002, NFR-003, NFR-004, ADR-001, ADR-003]
+  governed_by: [NFR-002, NFR-003, NFR-004, ADR-001, ADR-003, ADR-004]
 ---
 
 # DOM-003: Cocktail, Recipe, and Photo Gallery
@@ -58,7 +58,7 @@ This model explicitly resolves **`REV-002 [D1]`** (Hero Photo deletion invariant
 | `id` | UUIDv7 | Yes | Immutable primary identifier; also serves as `{photo_id}` in `ADR-003` object keys (`cocktails/{cocktail_id}/{photo_id}/{variant}.webp`) and gated media routes |
 | `cocktailId` | UUIDv7 | Yes | FK → `cocktails.id` (`ON DELETE CASCADE`) |
 | `isHero` | Boolean | Yes | Partial unique index `UNIQUE (cocktail_id) WHERE is_hero = true` guarantees at most one Hero Photo per Cocktail |
-| `displayOrder` | Integer (`>= 0`) | Yes | Unique per Cocktail (`UNIQUE (cocktail_id, display_order)` via `DEFERRABLE INITIALLY DEFERRED` constraint for atomic reorders) |
+| `displayOrder` | Integer (`>= 0`) | Yes | Unique per Cocktail (`UNIQUE (cocktail_id, display_order)` via `DEFERRABLE INITIALLY DEFERRED` constraint). On upload (`POST`), omitted values append at `MAX + 1` (`0` if first) and explicit collisions atomically shift rows with `display_order >= requested` upward by `+1` inside the `cocktails FOR UPDATE` transaction; gallery reordering uses `PUT .../photos/order` exclusively (no single-photo `PATCH` `displayOrder` mutation). |
 | `altText` | String (`1–200`) | No | Nullable accessible description (UI falls back to Cocktail `name` when `null`) |
 | `mimeType` | String | Yes | Fixed `"image/webp"` (`ADR-003`; all derivatives are stripped sRGB WebP) |
 | `thumbWidth` | Integer (`> 0`) | Yes | Pixel width of `thumb` derivative (`<= 640`, `ADR-003`) for layout-shift prevention (`NFR-002`) |
@@ -96,6 +96,7 @@ This model explicitly resolves **`REV-002 [D1]`** (Hero Photo deletion invariant
 7. **Immutable Derivatives & Outbox Cleanup (`ADR-003`):** Every `CocktailPhoto` row is committed only after all three stripped WebP derivatives (`thumb`, `detail`, `display`) exist in private object storage. Every photo deletion or Cocktail cascade deletion atomically inserts all `3` derivative keys per removed photo into `media_deletion_outbox` (`CMP-005`) before transaction commit.
 8. **Gallery Cardinality Cap:** A Cocktail may hold at most `20` `CocktailPhoto` rows to bound personal-tier storage and mobile gallery payloads (`NFR-002`, `NFR-004`).
 9. **Original Household Authorship & Portable Export (`conceptual-domain.md` Rule 10, `NFR-004`):** `Cocktail`, `RecipeItem`, and `CocktailPhoto` metadata contain zero user emails or ephemeral secrets and serialize deterministically into `data.json` alongside `media/cocktails/...` derivatives (`ADR-001`).
+10. **Deterministic `displayOrder` Collision Handling (Zero `23505` Commit Errors):** Because `cocktail_photos` enforces `UNIQUE (cocktail_id, display_order)` (`DEFERRABLE INITIALLY DEFERRED`), all photo writes lock `cocktails` (`FOR UPDATE`). On `uploadAdditionalPhoto()` (`POST .../photos`), omitting `displayOrder` appends at `COALESCE(MAX(display_order) + 1, 0)`; supplying an explicit `displayOrder` that collides with an existing row atomically shifts existing photos with `display_order >= requested` upward by `+1` before inserting the new row. Single-photo metadata edits (`PATCH .../photos/{photoId}`) are scoped strictly to `isHero` and `altText` and reject `displayOrder`; full gallery reordering is performed exclusively via `reorderPhotos()` (`PUT .../photos/order`).
 
 ## State Machine
 
@@ -104,9 +105,11 @@ This model explicitly resolves **`REV-002 [D1]`** (Hero Photo deletion invariant
 ```mermaid
 stateDiagram-v2
     [*] --> NoPhotos : createCocktail()
+    NoPhotos --> NoPhotos : updateCocktail() / replaceRecipeItems()
     NoPhotos --> HasPhotos : uploadFirstPhoto()
+    HasPhotos --> HasPhotos : updateCocktail() / replaceRecipeItems()
     HasPhotos --> HasPhotos : uploadAdditionalPhoto()
-    HasPhotos --> HasPhotos : setHeroPhoto() / reorderPhotos()
+    HasPhotos --> HasPhotos : setHeroPhoto() / updatePhotoMetadata() / reorderPhotos()
     HasPhotos --> HasPhotos : deleteNonHeroPhoto()
     HasPhotos --> HasPhotos : deleteHeroPhoto() [remaining >= 1, auto-promote]
     HasPhotos --> NoPhotos : deleteLastPhoto()
@@ -118,12 +121,14 @@ stateDiagram-v2
 
 | From | To | Trigger | Guard Condition |
 | :--- | :--- | :--- | :--- |
-| `[*]` | `NoPhotos` | `createCocktail()` | Valid `name` (case-insensitively unique), `>= 1` valid `RecipeItem` (each referencing an existing `CanonicalIngredient` and optional `StockedBottle` matching that ingredient), `>= 1` `preparationSteps`. |
-| `NoPhotos` | `HasPhotos` | `uploadFirstPhoto()` | Lock parent `cocktails` row (`FOR UPDATE`); `CMP-005` validates image (`<= 10 MB`, magic bytes, pixel cap) and uploads `thumb`/`detail`/`display` WebP derivatives; insert row with `isHero = true` and `displayOrder = 0`. |
-| `HasPhotos` | `HasPhotos` | `uploadAdditionalPhoto()` | Lock parent `cocktails` row; existing photo count `< 20`; `CMP-005` uploads derivatives; if `isHero = true` requested, atomically demote prior Hero Photo before inserting new Hero Photo. |
-| `HasPhotos` | `HasPhotos` | `setHeroPhoto(photoId)` | Lock parent `cocktails` row; `photoId` belongs to `cocktailId`; atomically set current Hero Photo `isHero = false` and target `photoId` `isHero = true`. |
-| `HasPhotos` | `HasPhotos` | `reorderPhotos(orderedIds)` | Lock parent `cocktails` row; `orderedIds` is an exact permutation of all existing `photoId`s for `cocktailId`; reassign contiguous `displayOrder = 0..N-1` (Hero flag preserved). |
-| `HasPhotos` | `HasPhotos` | `deleteNonHeroPhoto(photoId)` | Lock parent `cocktails` row; target `isHero = false`; delete row and enqueue its 3 derivative keys into `media_deletion_outbox` in same tx. |
-| `HasPhotos` | `HasPhotos` | `deleteHeroPhoto(photoId)` | **`REV-002 [D1]`:** Lock parent `cocktails` row; target `isHero = true` AND remaining photo count `>= 1`; atomically delete row, enqueue its 3 derivative keys into `media_deletion_outbox`, and promote remaining photo with lowest `displayOrder` (tie-break `createdAt ASC, id ASC`) to `isHero = true`. |
-| `HasPhotos` | `NoPhotos` | `deleteLastPhoto(photoId)` | Lock parent `cocktails` row; remaining photo count `== 0`; delete row and enqueue its 3 derivative keys into `media_deletion_outbox`; Cocktail becomes ineligible for Promotion Mode (`NFR-003`) while remaining browsable in Catalog Viewer. |
-| `NoPhotos` / `HasPhotos` | `[*]` | `deleteCocktail(cocktailId)` | Authorized Co-Host or `admin` API Token; if `reviewCount > 0`, explicit `confirmDeleteReviews=true` supplied (`REV-004 [D6]`); atomically enqueue all attached photo derivative keys into `media_deletion_outbox`, cascade-delete Reviews + retained hides (`DOM-005`), Promotion overrides (`DOM-006`), Recipe Items, Photos, and Cocktail. |
+| `[*]` | `NoPhotos` | `createCocktail()` | Valid `name` (case-insensitively unique), `>= 1` valid `RecipeItem` (each referencing an existing `CanonicalIngredient` and optional existing `StockedBottle` matching that ingredient, with `quantity > 0` or `null` strictly for `"top"`, `"rinse"`, `"to taste"`, `"garnish"`), `>= 1` `preparationSteps`. |
+| `NoPhotos` | `NoPhotos` | `updateCocktail()` / `replaceRecipeItems()` | Target Cocktail exists; valid unique `name` (if changed) and `>= 1` `preparationSteps` (if replaced); when `recipeItems` is provided (`PUT` or `PATCH`), `>= 1` valid `RecipeItem`s where every `ingredientId` and non-null `pinnedBottleId` exists, `pinnedBottleId` belongs to `ingredientId` (`conceptual-domain.md` Rule 2), and `quantity` obeys the unmeasured-unit allowlist. Gallery remains in `NoPhotos`. |
+| `NoPhotos` | `HasPhotos` | `uploadFirstPhoto()` | Lock parent `cocktails` row (`FOR UPDATE`); `CMP-005` (`CTR-007` `processAndUploadCocktailPhoto`) validates image (`<= 10 MB`, magic bytes, pixel cap) and uploads `thumb`/`detail`/`display` WebP derivatives; insert row with `isHero = true` (forced regardless of caller input) and `displayOrder = 0` (or caller's non-negative integer). |
+| `HasPhotos` | `HasPhotos` | `updateCocktail()` / `replaceRecipeItems()` | Same field, uniqueness, `preparationSteps`, recipe-item existence, pinned-bottle-to-ingredient match, and `quantity`/unit guards as `NoPhotos` self-transition. Existing photo gallery and Hero Photo invariant remain untouched. |
+| `HasPhotos` | `HasPhotos` | `uploadAdditionalPhoto()` | Lock parent `cocktails` row (`FOR UPDATE`); existing photo count `< 20`; `CMP-005` uploads derivatives; if `displayOrder` omitted, assign `MAX(display_order) + 1`, else if requested `displayOrder` collides with an existing row, atomically shift rows with `display_order >= requested` upward by `+1` inside the deferred-constraint transaction; if `isHero = true` requested, atomically demote prior Hero Photo before inserting new Hero Photo. |
+| `HasPhotos` | `HasPhotos` | `setHeroPhoto(photoId)` / `updatePhotoMetadata(photoId)` | Lock parent `cocktails` row (`FOR UPDATE`); `photoId` belongs to `cocktailId`; `PATCH` updates `altText` and/or sets `isHero = true` (atomically demoting prior Hero Photo); rejects `isHero = false` on current Hero Photo and rejects `displayOrder` mutations (`422 VALIDATION_ERROR`). |
+| `HasPhotos` | `HasPhotos` | `reorderPhotos(orderedIds)` | Lock parent `cocktails` row (`FOR UPDATE`); `orderedIds` is an exact permutation of all existing `photoId`s for `cocktailId`; reassign contiguous `displayOrder = 0..N-1` inside deferred-constraint tx (Hero flag preserved). |
+| `HasPhotos` | `HasPhotos` | `deleteNonHeroPhoto(photoId)` | Lock parent `cocktails` row (`FOR UPDATE`); target `isHero = false`; delete row and enqueue its 3 derivative keys into `media_deletion_outbox` via `CTR-007` `enqueueMediaDeletions` in same tx. |
+| `HasPhotos` | `HasPhotos` | `deleteHeroPhoto(photoId)` | **`REV-002 [D1]`:** Lock parent `cocktails` row (`FOR UPDATE`); target `isHero = true` AND remaining photo count `>= 1`; atomically delete row, enqueue its 3 derivative keys into `media_deletion_outbox`, and promote remaining photo with lowest `displayOrder` (tie-break `createdAt ASC, id ASC`) to `isHero = true`. |
+| `HasPhotos` | `NoPhotos` | `deleteLastPhoto(photoId)` | Lock parent `cocktails` row (`FOR UPDATE`); remaining photo count `== 0`; delete row and enqueue its 3 derivative keys into `media_deletion_outbox`; Cocktail becomes ineligible for Promotion Mode (`NFR-003`) while remaining browsable in Catalog Viewer. |
+| `NoPhotos` / `HasPhotos` | `[*]` | `deleteCocktail(cocktailId)` | Authorized Co-Host or `admin` API Token; lock `cocktails` row (`FOR UPDATE`); query authoritative `totalReviewCount` (`visible` + `hidden`) via `CTR-005` `getCocktailTotalReviewCount(tx, cocktailId)`; if `expectedReviewCount` is supplied and `totalReviewCount !== expectedReviewCount`, or if `totalReviewCount >= 1` and `confirmDeleteReviews !== true`, abort with `409 CONFIRMATION_REQUIRED` (`REV-004 [D6]`); otherwise atomically enqueue all attached photo derivative keys into `media_deletion_outbox`, cascade-delete Reviews + retained hides (`DOM-005`), Promotion overrides (`DOM-006`), Recipe Items, Photos, and Cocktail. |

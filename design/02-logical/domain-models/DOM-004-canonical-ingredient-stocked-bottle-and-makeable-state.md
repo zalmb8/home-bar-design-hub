@@ -8,7 +8,7 @@ owner: "@zalmb8"
 updated: 2026-12-18
 links:
   parent: [CMP-002]
-  governed_by: [NFR-003, NFR-004, ADR-001]
+  governed_by: [NFR-003, NFR-004, ADR-001, ADR-004]
 ---
 
 # DOM-004: Canonical Ingredient, Stocked Bottle, and Makeable State
@@ -59,7 +59,7 @@ This model enforces `conceptual-domain.md` Rules 1 and 2 without possibility of 
 
 ## Business Invariants
 
-1. **No Contradictory Parent/Child Stock State (`conceptual-domain.md` Rule 2):** When `bottleCount >= 1`, `CanonicalIngredient.effectiveInStock` is strictly derived as `EXISTS (SELECT 1 FROM stocked_bottles WHERE ingredient_id = I.id AND in_stock = true)`. Direct stock toggles (`PUT /api/v1/ingredients/{ingredientId}/stock` or `PATCH` `inStock`) are **rejected** (`422 VALIDATION_ERROR`) while `bottleCount >= 1`.
+1. **No Contradictory Parent/Child Stock State (`conceptual-domain.md` Rule 2):** When `bottleCount >= 1`, `CanonicalIngredient.effectiveInStock` is strictly derived as `EXISTS (SELECT 1 FROM stocked_bottles WHERE ingredient_id = I.id AND in_stock = true)`. Direct stock toggles (`PUT /api/v1/ingredients/{ingredientId}/stock` or `PATCH` supplying `inStock`) are **rejected** (`422 VALIDATION_ERROR`) while `bottleCount >= 1` (whereas `PATCH` `name` and `category` edits remain permitted regardless of `bottleCount`).
 2. **Last-Bottle Deletion Conservative Revert (`conceptual-domain.md` Rule 2):** Deleting a Stocked Bottle acquires `SELECT id FROM canonical_ingredients WHERE id = $1 FOR UPDATE` inside a single PostgreSQL transaction, verifies the bottle is not pinned by any `RecipeItem`, deletes the bottle, and if the remaining `bottleCount` drops to `0`, atomically sets `canonical_ingredients.direct_in_stock = false` (`DirectOutOfStock`) so the ingredient never remains silently `In Stock` with zero bottles on hand.
 3. **Immutable Bottle Parentage:** `StockedBottle.ingredientId` cannot be reassigned in place after creation, guaranteeing `RecipeItem`'s `(pinned_bottle_id, ingredient_id)` invariant can never be violated by a reparenting mutation.
 4. **Referential Deletion Protection (`FLW-001`, `FLW-005`):**
@@ -105,7 +105,9 @@ stateDiagram-v2
     DirectOutOfStock --> BottleDerivedOutOfStock : addFirstBottle(inStock=false)
     DirectInStock --> BottleDerivedOutOfStock : addFirstBottle(inStock=false)
     BottleDerivedOutOfStock --> BottleDerivedInStock : setBottleStock(true) / addBottle(inStock=true)
+    BottleDerivedInStock --> BottleDerivedInStock : setBottleStock() / addBottle() / deleteBottle() [inStockBottleCount >= 1]
     BottleDerivedInStock --> BottleDerivedOutOfStock : setBottleStock(false) / deleteBottle() [bottles >= 1, inStock == 0]
+    BottleDerivedOutOfStock --> BottleDerivedOutOfStock : addBottle(inStock=false) / deleteBottle() [bottles >= 1, inStock == 0]
     BottleDerivedInStock --> DirectOutOfStock : deleteLastBottle()
     BottleDerivedOutOfStock --> DirectOutOfStock : deleteLastBottle()
     DirectOutOfStock --> [*] : deleteIngredient()
@@ -133,8 +135,10 @@ stateDiagram-v2
 | `DirectInStock` | `DirectOutOfStock` | `setDirectStock(false)` | Lock parent `canonical_ingredients` row (`FOR UPDATE`); `bottleCount == 0`. |
 | `Direct*` | `BottleDerivedInStock` | `addFirstBottle(inStock=true)` | Lock parent `canonical_ingredients` row; `bottleCount == 0`; valid unique `brandName` under parent; insert bottle (`inStock = true`) and set `directInStock = false` atomically. |
 | `Direct*` | `BottleDerivedOutOfStock` | `addFirstBottle(inStock=false)` | Lock parent `canonical_ingredients` row; `bottleCount == 0`; valid unique `brandName` under parent; insert bottle (`inStock = false`) and set `directInStock = false` atomically. |
-| `BottleDerivedOutOfStock` | `BottleDerivedInStock` | `setBottleStock(true)` / `addBottle(inStock=true)` | Lock parent `canonical_ingredients` row; after mutation `inStockBottleCount >= 1`. |
-| `BottleDerivedInStock` | `BottleDerivedOutOfStock` | `setBottleStock(false)` / `deleteBottle()` | Lock parent `canonical_ingredients` row; deleted bottle (if any) is unpinned; remaining `bottleCount >= 1` AND `inStockBottleCount == 0`. |
+| `BottleDerivedOutOfStock` | `BottleDerivedInStock` | `setBottleStock(true)` / `addBottle(inStock=true)` | Lock parent `canonical_ingredients` row (`FOR UPDATE`); after mutation `inStockBottleCount >= 1`. |
+| `BottleDerivedInStock` | `BottleDerivedInStock` | `setBottleStock()` / `addBottle()` / `deleteBottle()` | Lock parent `canonical_ingredients` row (`FOR UPDATE`); deleted bottle (if any) is unpinned; after mutation `bottleCount >= 1` AND `inStockBottleCount >= 1`. |
+| `BottleDerivedInStock` | `BottleDerivedOutOfStock` | `setBottleStock(false)` / `deleteBottle()` | Lock parent `canonical_ingredients` row (`FOR UPDATE`); deleted bottle (if any) is unpinned; remaining `bottleCount >= 1` AND `inStockBottleCount == 0`. |
+| `BottleDerivedOutOfStock` | `BottleDerivedOutOfStock` | `addBottle(inStock=false)` / `deleteBottle()` | Lock parent `canonical_ingredients` row (`FOR UPDATE`); deleted bottle (if any) is unpinned; after mutation `bottleCount >= 1` AND `inStockBottleCount == 0`. |
 | `BottleDerived*` | `DirectOutOfStock` | `deleteLastBottle()` | Lock parent `canonical_ingredients` row; target bottle is unpinned by all `RecipeItem`s; deleting it leaves `bottleCount == 0`; atomically set `canonical_ingredients.direct_in_stock = false` (`conceptual-domain.md` Rule 2). |
 | `Direct*` | `[*]` | `deleteIngredient()` | Lock parent `canonical_ingredients` row; `bottleCount == 0` AND `0` `RecipeItem` rows reference `ingredientId`. |
 | `StockedBottle.InStock` ↔ `OutOfStock` | `OutOfStock` / `InStock` | `setBottleStock(bool)` | Target bottle exists; updates `inStock` and `updatedAt` (and parent `updatedAt`), immediately recalculating parent `effectiveInStock` and affected Cocktails' `isMakeable`. |

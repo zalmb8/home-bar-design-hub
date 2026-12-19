@@ -3,7 +3,7 @@ id: REV-007
 type: rev
 title: "Review Reviews and Moderation Logical Design Pass 1"
 altitude: logical
-status: open
+status: resolved
 verdict: changes_requested
 owner: "@zalmb8"
 updated: 2026-12-18
@@ -70,16 +70,16 @@ Pass 1 advisory review of the Stream 3 logical design evaluated against `glossar
 | Finding | Status | Notes / Linked QST or ADR |
 | :--- | :--- | :--- |
 | `REV-002 D5` | Answered | Enforced in `CTR-005` (*Auth-Before-Scope Invariant* & *Error Contract*) and `CMP-003` (*Failure Modes*): `Promotion Display Sessions` validate revocation and 30-day idle expiry first (`401 DISPLAY_SESSION_*`) before active sessions receive `403 FORBIDDEN_SCOPE`. |
-| `REV-002 D6` | Open | See `[B1]` — `CMP-003`, `CTR-005`, and `DOM-005` assume an internal transactional `UserProfile` cleanup callback and `ON DELETE CASCADE` on `author_user_id`, contradicting `CTR-002` and `DOM-001` Invariant 7's two-step `DELETE /api/v1/users/{userId}?confirm=true` purge contract and `0`-reviews/`0`-retained-hides guard. |
+| `REV-002 D6` | Answered | Reconciled via explicit two-step purge (`CTR-005` `DELETE .../moderation/users/{id}/reviews?confirm=true` → `CTR-002` `DELETE .../users/{id}?confirm=true`) and `ON DELETE RESTRICT` on `author_user_id` (`B1` fixed). |
 | `REV-004 D3` | Answered | Enforced in `CTR-005` (*Mandatory Response Headers* & *Error Contract*) via `ADR-004` / `CTR-002`: `120 req/min` reads, `30 req/min` mutations, `<= 20 / 15m` failed token attempts, `X-RateLimit-*` + `Retry-After` headers, and `5m`-throttled `last_used_at` writes. |
 | `REV-004 D4` | Answered | Enforced in `CTR-005` and `CMP-003` via `ADR-004`: `/api/v1/` path versioning, `camelCase` JSON, Zod-backed gated OpenAPI 3.1 publication, and strict `422 VALIDATION_ERROR` pagination, sorting, and filtering bounds. |
 | `REV-004 D6` | Answered | Enforced in `CTR-005` (`DELETE /api/v1/moderation/users/{userId}/reviews?confirm=true` returning `409 CONFIRMATION_REQUIRED` when omitted) and `getCocktailTotalReviewCount(cocktailId)` supporting `CTR-004`'s `?confirmDeleteReviews=true` guard. |
-| B1 | Open | Reconcile `REV-002 [D6]` guest removal / `UserProfile` purge boundary and `author_user_id` FK delete behavior between `CMP-003`/`CTR-005`/`DOM-005` and `CTR-002`/`DOM-001`. |
-| B2 | Open | Add moderator visibility and a single-Cocktail `DeletedWithRetainedHide -> NoReview` un-hide/clear path across `DOM-005`, `CTR-005`, and `CMP-003`. |
-| G1 | Open | Align `HighRaterComment` (`createdAt`/`updatedAt` and field names) with `CTR-006`, define in-process projection interfaces (including backup export) in `CTR-005`, and reconcile `DOM-005` Invariant 9 (`reviews`, `reviewHides`, `hiddenByActorType`) with `CTR-007`'s `data.json` schema. |
-| G2 | Open | Clarify auth precedence for valid `GUEST_PASS` + expired `hb_identity` and replace `403 FORBIDDEN_NOT_OWNER` with uniform middleware-level `403 FORBIDDEN_COHOST_REQUIRED` on `DELETE /api/v1/reviews/{reviewId}`. |
-| G3 | Open | Normalize empty/whitespace-only moderation `reason` to `null` (matching `DOM-005` `CHECK`), define re-hide `reason` update semantics, document `moderation: null` / `hiddenByActorType` on `GET /api/v1/moderation/reviews`, and specify bulk-delete retry/idempotency in `CTR-005`. |
-| S1 | Open | Add `NFR-002`, `ADR-001`, `ADR-003` to `CTR-005` `governed_by` and `ADR-002`, `ADR-003`, `ADR-004` to `DOM-005` `governed_by`. |
-| S2 | Open | Add deterministic `id ASC` pagination tie-breakers, `\r\n` -> `\n` comment normalization, and path-UUID / CSRF / `415` / `504` error-table alignment in `CTR-005`. |
+| B1 | Fixed | Switched `reviews`/`review_hides` `author_user_id` FKs to `ON DELETE RESTRICT`, removed auto-purge callback, and aligned `CTR-005` bulk delete (`profilePurgeEligible`, `getUserReviewAndHideCounts`) with `CTR-002`/`DOM-001`. |
+| B2 | Fixed | Added `DeletedWithRetainedHide --> NoReview : clearRetainedHide()` in `DOM-005` and `GET`/`DELETE /api/v1/moderation/hides` in `CTR-005`/`CMP-003`. |
+| G1 | Fixed | Aligned `HighRaterComment` (`createdAt` + `updatedAt`) with `CTR-006`, defined all `CTR-005` in-process projections (including `getReviewsExportProjection`), and normalized `DOM-005` Invariant 9 with `CTR-007` (preserving `hiddenByActorType`). |
+| G2 | Fixed | Clarified valid `hb_guest_pass` + expired `hb_identity` precedence and enforced uniform middleware-level `403 FORBIDDEN_COHOST_REQUIRED` on `DELETE /api/v1/reviews/{reviewId}`. |
+| G3 | Fixed | Added moderation `reason` normalization & re-hide semantics, `moderation: null` / `hiddenByActorType` schema notes, and idempotent bulk-delete retry contract in `CTR-005`. |
+| S1 | Fixed | Added `NFR-002`, `ADR-001`, `ADR-003` to `CTR-005` `governed_by` and `ADR-002`, `ADR-003`, `ADR-004` to `DOM-005` `governed_by`. |
+| S2 | Fixed | Added `id ASC` tie-breakers, `\r\n` -> `\n` comment normalization, and `400`/`403`/`415`/`504` error-table alignment in `CTR-005`. |
 | D1 | Deferred | `EPC` / `STR` (Reviews and Moderation epic and stories) |
 | D2 | Deferred | `VER` (Reviews and Moderation verification harness) |
