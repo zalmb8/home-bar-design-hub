@@ -157,7 +157,6 @@
           "STR-017",
           "STR-018",
           "STR-019",
-          "STR-020",
           "STR-021",
           "STR-022",
           "STR-023",
@@ -169,7 +168,6 @@
           "STR-029",
           "STR-030",
           "STR-031",
-          "STR-032",
           "STR-033",
           "STR-034",
           "VER-001",
@@ -231,19 +229,15 @@
           "STR-012",
           "STR-016",
           "STR-017",
-          "STR-018",
-          "STR-019",
           "STR-020",
           "STR-021",
           "STR-022",
           "STR-023",
           "STR-024",
           "STR-025",
-          "STR-026",
           "STR-027",
           "STR-028",
           "STR-029",
-          "STR-030",
           "STR-031",
           "STR-032",
           "STR-033",
@@ -312,12 +306,10 @@
           "STR-022",
           "STR-023",
           "STR-024",
-          "STR-025",
           "STR-026",
           "STR-027",
           "STR-028",
           "STR-029",
-          "STR-030",
           "STR-031",
           "STR-032",
           "STR-033",
@@ -387,7 +379,6 @@
           "STR-020",
           "STR-021",
           "STR-022",
-          "STR-023",
           "STR-024",
           "STR-025",
           "STR-026",
@@ -1286,6 +1277,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ],
         "children": [
           "STR-001",
           "STR-002",
@@ -1334,6 +1328,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ],
         "children": [
           "STR-006",
           "STR-007",
@@ -1381,6 +1378,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-011"
+        ],
         "children": [
           "STR-013",
           "STR-014",
@@ -1429,6 +1429,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ],
         "children": [
           "STR-018",
           "STR-019",
@@ -1477,6 +1480,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ],
         "children": [
           "STR-025",
           "STR-026",
@@ -1523,6 +1529,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-011"
+        ],
         "children": [
           "STR-030",
           "STR-031",
@@ -1823,7 +1832,6 @@
           "STR-015",
           "STR-016",
           "STR-017",
-          "STR-018",
           "STR-019",
           "STR-020",
           "STR-021",
@@ -1907,17 +1915,12 @@
           "STR-018",
           "STR-019",
           "STR-020",
-          "STR-021",
           "STR-022",
           "STR-023",
           "STR-024",
-          "STR-025",
           "STR-026",
           "STR-027",
-          "STR-028",
           "STR-029",
-          "STR-030",
-          "STR-031",
           "STR-032",
           "STR-033",
           "STR-034",
@@ -2066,21 +2069,12 @@
           "STR-017",
           "STR-018",
           "STR-019",
-          "STR-020",
           "STR-021",
           "STR-022",
-          "STR-023",
-          "STR-024",
           "STR-025",
           "STR-026",
-          "STR-027",
-          "STR-028",
-          "STR-029",
           "STR-030",
           "STR-031",
-          "STR-032",
-          "STR-033",
-          "STR-034",
           "SYS-001",
           "VER-001",
           "VER-002",
@@ -2303,6 +2297,100 @@
       "reverse_links": {},
       "verdict": "approved"
     },
+    "REV-010": {
+      "id": "REV-010",
+      "type": "rev",
+      "title": "Review Execution Platform, Access, and Security Specs Pass 1",
+      "altitude": "execution",
+      "status": "open",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/governance/reviews/REV-010-review-execution-platform-access-and-security-specs-pass-1.md",
+      "links": {
+        "affects": [
+          "EPC-001",
+          "EPC-002",
+          "STR-001",
+          "STR-002",
+          "STR-003",
+          "STR-004",
+          "STR-005",
+          "STR-006",
+          "STR-007",
+          "STR-008",
+          "STR-009",
+          "STR-010",
+          "STR-011",
+          "STR-012",
+          "VER-001",
+          "VER-002"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "changes_requested"
+    },
+    "REV-011": {
+      "id": "REV-011",
+      "type": "rev",
+      "title": "Review Execution Media, Export, and Promotion Specs Pass 1",
+      "altitude": "execution",
+      "status": "open",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/governance/reviews/REV-011-review-execution-media-export-and-promotion-specs-pass-1.md",
+      "links": {
+        "affects": [
+          "EPC-003",
+          "EPC-006",
+          "STR-013",
+          "STR-014",
+          "STR-015",
+          "STR-016",
+          "STR-017",
+          "STR-030",
+          "STR-031",
+          "STR-032",
+          "STR-033",
+          "STR-034",
+          "VER-003",
+          "VER-006"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "changes_requested"
+    },
+    "REV-012": {
+      "id": "REV-012",
+      "type": "rev",
+      "title": "Review Execution Catalog, Inventory, and Reviews Specs Pass 1",
+      "altitude": "execution",
+      "status": "open",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/governance/reviews/REV-012-review-execution-catalog-inventory-and-reviews-specs-pass-1.md",
+      "links": {
+        "affects": [
+          "EPC-004",
+          "EPC-005",
+          "STR-018",
+          "STR-019",
+          "STR-020",
+          "STR-021",
+          "STR-022",
+          "STR-023",
+          "STR-024",
+          "STR-025",
+          "STR-026",
+          "STR-027",
+          "STR-028",
+          "STR-029",
+          "VER-004",
+          "VER-005"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "changes_requested"
+    },
     "RFC-001": {
       "id": "RFC-001",
       "type": "rfc",
@@ -2441,7 +2529,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -2479,7 +2571,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -2516,7 +2612,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -2552,7 +2652,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -2590,7 +2694,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -2628,7 +2736,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -2666,7 +2778,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -2700,7 +2816,11 @@
           "VER-002"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -2738,7 +2858,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -2774,7 +2898,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -2812,7 +2940,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -2849,7 +2981,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -2887,7 +3023,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-011"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -2923,7 +3063,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-011"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -2958,7 +3102,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-011"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -2995,7 +3143,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-011"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3033,7 +3185,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-011"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3058,10 +3214,8 @@
         ],
         "governed_by": [
           "ADR-001",
-          "ADR-002",
           "ADR-003",
           "ADR-004",
-          "NFR-001",
           "NFR-002",
           "NFR-003",
           "NFR-004"
@@ -3073,7 +3227,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3099,7 +3257,6 @@
         ],
         "governed_by": [
           "ADR-001",
-          "ADR-002",
           "ADR-003",
           "ADR-004",
           "NFR-001",
@@ -3114,7 +3271,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3139,14 +3300,12 @@
           "DOM-004"
         ],
         "governed_by": [
-          "ADR-001",
           "ADR-002",
           "ADR-003",
           "ADR-004",
           "NFR-001",
           "NFR-002",
-          "NFR-003",
-          "NFR-004"
+          "NFR-003"
         ],
         "verified_by": [
           "VER-004"
@@ -3155,7 +3314,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3185,7 +3348,6 @@
           "ADR-003",
           "ADR-004",
           "NFR-001",
-          "NFR-002",
           "NFR-003",
           "NFR-004"
         ],
@@ -3196,7 +3358,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3236,7 +3402,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3262,11 +3432,9 @@
           "ADR-001",
           "ADR-002",
           "ADR-003",
-          "ADR-004",
           "NFR-001",
           "NFR-002",
-          "NFR-003",
-          "NFR-004"
+          "NFR-003"
         ],
         "verified_by": [
           "VER-004"
@@ -3275,7 +3443,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3305,8 +3477,7 @@
           "ADR-004",
           "NFR-001",
           "NFR-002",
-          "NFR-003",
-          "NFR-004"
+          "NFR-003"
         ],
         "verified_by": [
           "VER-004"
@@ -3315,7 +3486,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3340,10 +3515,8 @@
         "governed_by": [
           "ADR-001",
           "ADR-002",
-          "ADR-003",
           "ADR-004",
           "NFR-001",
-          "NFR-002",
           "NFR-003",
           "NFR-004"
         ],
@@ -3354,7 +3527,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3379,7 +3556,6 @@
         ],
         "governed_by": [
           "ADR-001",
-          "ADR-002",
           "ADR-003",
           "ADR-004",
           "NFR-001",
@@ -3394,7 +3570,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3424,8 +3604,7 @@
           "ADR-004",
           "NFR-001",
           "NFR-002",
-          "NFR-003",
-          "NFR-004"
+          "NFR-003"
         ],
         "verified_by": [
           "VER-005"
@@ -3434,7 +3613,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3463,9 +3646,7 @@
           "ADR-003",
           "ADR-004",
           "NFR-001",
-          "NFR-002",
-          "NFR-003",
-          "NFR-004"
+          "NFR-003"
         ],
         "verified_by": [
           "VER-005"
@@ -3474,7 +3655,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3503,8 +3688,7 @@
           "ADR-004",
           "NFR-001",
           "NFR-002",
-          "NFR-003",
-          "NFR-004"
+          "NFR-003"
         ],
         "verified_by": [
           "VER-005"
@@ -3513,7 +3697,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3538,11 +3726,8 @@
         ],
         "governed_by": [
           "ADR-001",
-          "ADR-002",
-          "ADR-003",
           "ADR-004",
           "NFR-001",
-          "NFR-002",
           "NFR-003",
           "NFR-004"
         ],
@@ -3553,7 +3738,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-011"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3582,7 +3771,6 @@
           "ADR-003",
           "ADR-004",
           "NFR-001",
-          "NFR-002",
           "NFR-003",
           "NFR-004"
         ],
@@ -3593,7 +3781,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-011"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3617,14 +3809,12 @@
           "DOM-006"
         ],
         "governed_by": [
-          "ADR-001",
           "ADR-002",
           "ADR-003",
           "ADR-004",
           "NFR-001",
           "NFR-002",
-          "NFR-003",
-          "NFR-004"
+          "NFR-003"
         ],
         "verified_by": [
           "VER-006"
@@ -3633,7 +3823,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-011"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3663,8 +3857,7 @@
           "ADR-004",
           "NFR-001",
           "NFR-002",
-          "NFR-003",
-          "NFR-004"
+          "NFR-003"
         ],
         "verified_by": [
           "VER-006"
@@ -3673,7 +3866,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-011"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3702,8 +3899,7 @@
           "ADR-004",
           "NFR-001",
           "NFR-002",
-          "NFR-003",
-          "NFR-004"
+          "NFR-003"
         ],
         "verified_by": [
           "VER-006"
@@ -3712,7 +3908,11 @@
           "RFC-001"
         ]
       },
-      "reverse_links": {},
+      "reverse_links": {
+        "affected_by": [
+          "REV-011"
+        ]
+      },
       "repos": [
         "home-bar-app"
       ]
@@ -3796,6 +3996,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ],
         "verifies": [
           "EPC-001",
           "STR-001",
@@ -3837,6 +4040,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-010"
+        ],
         "verifies": [
           "EPC-002",
           "STR-006",
@@ -3880,6 +4086,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-011"
+        ],
         "verifies": [
           "EPC-003",
           "STR-013",
@@ -3921,6 +4130,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ],
         "verifies": [
           "EPC-004",
           "STR-018",
@@ -3964,6 +4176,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-012"
+        ],
         "verifies": [
           "EPC-005",
           "STR-025",
@@ -4005,6 +4220,9 @@
         ]
       },
       "reverse_links": {
+        "affected_by": [
+          "REV-011"
+        ],
         "verifies": [
           "EPC-006",
           "STR-030",
