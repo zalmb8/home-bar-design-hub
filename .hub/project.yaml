@@ -1,0 +1,8 @@
+# Home Bar repository registry connecting this design hub to its external implementation repository.
+
+project: "Home Bar"
+repos:
+  home-bar-app:
+    url: "https://github.com/zalmb8/home-bar"
+    default_branch: "main"
+    description: "Home Bar full-stack TypeScript web application (Next.js App Router, PostgreSQL, Cloudflare R2)"

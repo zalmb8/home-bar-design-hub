@@ -1,4 +1,12 @@
 {
+  "project": "Home Bar",
+  "repos": {
+    "home-bar-app": {
+      "url": "https://github.com/zalmb8/home-bar",
+      "default_branch": "main",
+      "description": "Home Bar full-stack TypeScript web application (Next.js App Router, PostgreSQL, Cloudflare R2)"
+    }
+  },
   "entities": {
     "ACT-001": {
       "id": "ACT-001",
@@ -101,6 +109,833 @@
         ]
       }
     },
+    "ADR-001": {
+      "id": "ADR-001",
+      "type": "adr",
+      "title": "Tech Stack, Hosting Topology, and Data Portability Strategy",
+      "altitude": "logical",
+      "status": "accepted",
+      "owner": "@zalmb8",
+      "updated": "2026-12-18",
+      "path": "design/governance/decisions/ADR-001-tech-stack-hosting-topology-and-data-portability-strategy.md",
+      "links": {
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "governs": [
+          "CMP-001",
+          "CMP-002",
+          "CMP-003",
+          "CMP-004",
+          "CMP-005",
+          "CTR-005",
+          "CTR-007",
+          "DOM-001",
+          "DOM-002",
+          "DOM-003",
+          "DOM-004",
+          "DOM-005",
+          "DOM-006"
+        ]
+      }
+    },
+    "ADR-002": {
+      "id": "ADR-002",
+      "type": "adr",
+      "title": "Authentication, Session Lifetimes, and API Token Architecture",
+      "altitude": "logical",
+      "status": "accepted",
+      "owner": "@zalmb8",
+      "updated": "2026-12-18",
+      "path": "design/governance/decisions/ADR-002-authentication-session-lifetimes-and-api-token-architecture.md",
+      "links": {
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "governs": [
+          "CMP-001",
+          "CMP-002",
+          "CMP-003",
+          "CMP-004",
+          "CMP-005",
+          "CTR-001",
+          "CTR-002",
+          "CTR-003",
+          "CTR-004",
+          "CTR-005",
+          "CTR-006",
+          "CTR-007",
+          "DOM-001",
+          "DOM-002",
+          "DOM-005",
+          "DOM-006"
+        ]
+      }
+    },
+    "ADR-003": {
+      "id": "ADR-003",
+      "type": "adr",
+      "title": "Media Storage, Image Processing Pipeline, and Gated Delivery",
+      "altitude": "logical",
+      "status": "accepted",
+      "owner": "@zalmb8",
+      "updated": "2026-12-18",
+      "path": "design/governance/decisions/ADR-003-media-storage-image-processing-pipeline-and-gated-delivery.md",
+      "links": {
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "governs": [
+          "CMP-001",
+          "CMP-002",
+          "CMP-003",
+          "CMP-004",
+          "CMP-005",
+          "CTR-001",
+          "CTR-003",
+          "CTR-004",
+          "CTR-005",
+          "CTR-006",
+          "CTR-007",
+          "DOM-001",
+          "DOM-003",
+          "DOM-005"
+        ]
+      }
+    },
+    "ADR-004": {
+      "id": "ADR-004",
+      "type": "adr",
+      "title": "API Conventions, Error Taxonomy, and Promotion Mode Sync Strategy",
+      "altitude": "logical",
+      "status": "accepted",
+      "owner": "@zalmb8",
+      "updated": "2026-12-18",
+      "path": "design/governance/decisions/ADR-004-api-conventions-error-taxonomy-and-promotion-mode-sync-strategy.md",
+      "links": {
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "governs": [
+          "CMP-001",
+          "CMP-002",
+          "CMP-003",
+          "CMP-004",
+          "CMP-005",
+          "CTR-002",
+          "CTR-003",
+          "CTR-004",
+          "CTR-005",
+          "CTR-006",
+          "CTR-007",
+          "DOM-001",
+          "DOM-002",
+          "DOM-003",
+          "DOM-004",
+          "DOM-005",
+          "DOM-006"
+        ]
+      }
+    },
+    "CMP-001": {
+      "id": "CMP-001",
+      "type": "cmp",
+      "title": "Access, Identity, and Pairing",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/components/CMP-001-access-identity-and-pairing.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "consumes": [
+          "CTR-001",
+          "CTR-003",
+          "CTR-005",
+          "CTR-007",
+          "EXT-001"
+        ],
+        "exposes": [
+          "CTR-002"
+        ],
+        "governed_by": [
+          "ADR-001",
+          "ADR-002",
+          "ADR-003",
+          "ADR-004",
+          "NFR-001",
+          "NFR-002",
+          "NFR-003",
+          "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-005",
+          "REV-009"
+        ],
+        "children": [
+          "DOM-001",
+          "DOM-002"
+        ]
+      },
+      "repos": [
+        "home-bar-app"
+      ]
+    },
+    "CMP-002": {
+      "id": "CMP-002",
+      "type": "cmp",
+      "title": "Catalog and Inventory",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/components/CMP-002-catalog-and-inventory.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "consumes": [
+          "CTR-002",
+          "CTR-005",
+          "CTR-007"
+        ],
+        "exposes": [
+          "CTR-003",
+          "CTR-004"
+        ],
+        "governed_by": [
+          "ADR-001",
+          "ADR-002",
+          "ADR-003",
+          "ADR-004",
+          "NFR-001",
+          "NFR-002",
+          "NFR-003",
+          "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-006",
+          "REV-009"
+        ],
+        "children": [
+          "DOM-003",
+          "DOM-004"
+        ]
+      },
+      "repos": [
+        "home-bar-app"
+      ]
+    },
+    "CMP-003": {
+      "id": "CMP-003",
+      "type": "cmp",
+      "title": "Reviews and Moderation",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/components/CMP-003-reviews-and-moderation.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "consumes": [
+          "CTR-002",
+          "CTR-003",
+          "CTR-007"
+        ],
+        "exposes": [
+          "CTR-005"
+        ],
+        "governed_by": [
+          "ADR-001",
+          "ADR-002",
+          "ADR-003",
+          "ADR-004",
+          "NFR-001",
+          "NFR-002",
+          "NFR-003",
+          "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-007",
+          "REV-009"
+        ],
+        "children": [
+          "DOM-005"
+        ]
+      },
+      "repos": [
+        "home-bar-app"
+      ]
+    },
+    "CMP-004": {
+      "id": "CMP-004",
+      "type": "cmp",
+      "title": "Promotion Mode Engine and Display Client",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/components/CMP-004-promotion-mode-engine-and-display-client.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "consumes": [
+          "CTR-002",
+          "CTR-003",
+          "CTR-005",
+          "CTR-007"
+        ],
+        "exposes": [
+          "CTR-006"
+        ],
+        "governed_by": [
+          "ADR-001",
+          "ADR-002",
+          "ADR-003",
+          "ADR-004",
+          "NFR-001",
+          "NFR-002",
+          "NFR-003",
+          "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-008",
+          "REV-009"
+        ],
+        "children": [
+          "DOM-006"
+        ]
+      },
+      "repos": [
+        "home-bar-app"
+      ]
+    },
+    "CMP-005": {
+      "id": "CMP-005",
+      "type": "cmp",
+      "title": "Gated Media and Portable Export",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/components/CMP-005-gated-media-and-portable-export.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "consumes": [
+          "CTR-002",
+          "CTR-003",
+          "CTR-005",
+          "CTR-006"
+        ],
+        "exposes": [
+          "CTR-007"
+        ],
+        "governed_by": [
+          "ADR-001",
+          "ADR-002",
+          "ADR-003",
+          "ADR-004",
+          "NFR-001",
+          "NFR-002",
+          "NFR-003",
+          "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-008",
+          "REV-009"
+        ]
+      },
+      "repos": [
+        "home-bar-app"
+      ]
+    },
+    "CTR-001": {
+      "id": "CTR-001",
+      "type": "ctr",
+      "title": "Google OIDC Identity Integration",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/contracts/CTR-001-google-oidc-identity-integration.md",
+      "links": {
+        "parent": [
+          "EXT-001"
+        ],
+        "governed_by": [
+          "ADR-002",
+          "ADR-003",
+          "NFR-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-005",
+          "REV-009"
+        ],
+        "consumed_by": [
+          "CMP-001"
+        ]
+      }
+    },
+    "CTR-002": {
+      "id": "CTR-002",
+      "type": "ctr",
+      "title": "Guest Access, Auth, Pairing, and API Token API",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/contracts/CTR-002-guest-access-auth-pairing-and-api-token-api.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "governed_by": [
+          "ADR-002",
+          "ADR-004",
+          "NFR-001",
+          "NFR-003",
+          "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-005",
+          "REV-009"
+        ],
+        "consumed_by": [
+          "CMP-002",
+          "CMP-003",
+          "CMP-004",
+          "CMP-005"
+        ],
+        "exposed_by": [
+          "CMP-001"
+        ]
+      }
+    },
+    "CTR-003": {
+      "id": "CTR-003",
+      "type": "ctr",
+      "title": "Catalog Viewer and Search API",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/contracts/CTR-003-catalog-viewer-and-search-api.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "governed_by": [
+          "ADR-002",
+          "ADR-003",
+          "ADR-004",
+          "NFR-001",
+          "NFR-002",
+          "NFR-003"
+        ],
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-006",
+          "REV-009"
+        ],
+        "consumed_by": [
+          "CMP-001",
+          "CMP-003",
+          "CMP-004",
+          "CMP-005"
+        ],
+        "exposed_by": [
+          "CMP-002"
+        ]
+      }
+    },
+    "CTR-004": {
+      "id": "CTR-004",
+      "type": "ctr",
+      "title": "Co-Host and API Client Catalog and Inventory API",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/contracts/CTR-004-co-host-and-api-client-catalog-and-inventory-api.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "governed_by": [
+          "ADR-002",
+          "ADR-003",
+          "ADR-004",
+          "NFR-001",
+          "NFR-002",
+          "NFR-003",
+          "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-006",
+          "REV-009"
+        ],
+        "exposed_by": [
+          "CMP-002"
+        ]
+      }
+    },
+    "CTR-005": {
+      "id": "CTR-005",
+      "type": "ctr",
+      "title": "Reviews and Moderation API",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/contracts/CTR-005-reviews-and-moderation-api.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "governed_by": [
+          "ADR-001",
+          "ADR-002",
+          "ADR-003",
+          "ADR-004",
+          "NFR-001",
+          "NFR-002",
+          "NFR-003",
+          "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-007",
+          "REV-009"
+        ],
+        "consumed_by": [
+          "CMP-001",
+          "CMP-002",
+          "CMP-004",
+          "CMP-005"
+        ],
+        "exposed_by": [
+          "CMP-003"
+        ]
+      }
+    },
+    "CTR-006": {
+      "id": "CTR-006",
+      "type": "ctr",
+      "title": "Promotion Deck, Check-In, and Settings API",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/contracts/CTR-006-promotion-deck-check-in-and-settings-api.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "governed_by": [
+          "ADR-002",
+          "ADR-003",
+          "ADR-004",
+          "NFR-001",
+          "NFR-002",
+          "NFR-003",
+          "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-008",
+          "REV-009"
+        ],
+        "consumed_by": [
+          "CMP-005"
+        ],
+        "exposed_by": [
+          "CMP-004"
+        ]
+      }
+    },
+    "CTR-007": {
+      "id": "CTR-007",
+      "type": "ctr",
+      "title": "Gated Media and Backup Export API",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/contracts/CTR-007-gated-media-and-backup-export-api.md",
+      "links": {
+        "parent": [
+          "SYS-001"
+        ],
+        "governed_by": [
+          "ADR-001",
+          "ADR-002",
+          "ADR-003",
+          "ADR-004",
+          "NFR-001",
+          "NFR-002",
+          "NFR-003",
+          "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-008",
+          "REV-009"
+        ],
+        "consumed_by": [
+          "CMP-001",
+          "CMP-002",
+          "CMP-003",
+          "CMP-004"
+        ],
+        "exposed_by": [
+          "CMP-005"
+        ]
+      }
+    },
+    "DOM-001": {
+      "id": "DOM-001",
+      "type": "dom",
+      "title": "User Profile and Identity",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/domain-models/DOM-001-user-profile-and-identity.md",
+      "links": {
+        "parent": [
+          "CMP-001"
+        ],
+        "governed_by": [
+          "ADR-001",
+          "ADR-002",
+          "ADR-003",
+          "ADR-004",
+          "NFR-001",
+          "NFR-004"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-005",
+          "REV-009"
+        ]
+      }
+    },
+    "DOM-002": {
+      "id": "DOM-002",
+      "type": "dom",
+      "title": "Guest Access Policy, Display Sessions, and API Tokens",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/domain-models/DOM-002-guest-access-policy-display-sessions-and-api-tokens.md",
+      "links": {
+        "parent": [
+          "CMP-001"
+        ],
+        "governed_by": [
+          "ADR-001",
+          "ADR-002",
+          "ADR-004",
+          "NFR-001",
+          "NFR-003",
+          "NFR-004"
+        ],
+        "informed_by": [
+          "RFC-001"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-005",
+          "REV-009"
+        ]
+      }
+    },
+    "DOM-003": {
+      "id": "DOM-003",
+      "type": "dom",
+      "title": "Cocktail, Recipe, and Photo Gallery",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/domain-models/DOM-003-cocktail-recipe-and-photo-gallery.md",
+      "links": {
+        "parent": [
+          "CMP-002"
+        ],
+        "governed_by": [
+          "ADR-001",
+          "ADR-003",
+          "ADR-004",
+          "NFR-002",
+          "NFR-003",
+          "NFR-004"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-006",
+          "REV-009"
+        ]
+      }
+    },
+    "DOM-004": {
+      "id": "DOM-004",
+      "type": "dom",
+      "title": "Canonical Ingredient, Stocked Bottle, and Makeable State",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/domain-models/DOM-004-canonical-ingredient-stocked-bottle-and-makeable-state.md",
+      "links": {
+        "parent": [
+          "CMP-002"
+        ],
+        "governed_by": [
+          "ADR-001",
+          "ADR-004",
+          "NFR-003",
+          "NFR-004"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-006",
+          "REV-009"
+        ]
+      }
+    },
+    "DOM-005": {
+      "id": "DOM-005",
+      "type": "dom",
+      "title": "Review and Retained Moderation State",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/domain-models/DOM-005-review-and-retained-moderation-state.md",
+      "links": {
+        "parent": [
+          "CMP-003"
+        ],
+        "governed_by": [
+          "ADR-001",
+          "ADR-002",
+          "ADR-003",
+          "ADR-004",
+          "NFR-001",
+          "NFR-003",
+          "NFR-004"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-007",
+          "REV-009"
+        ]
+      }
+    },
+    "DOM-006": {
+      "id": "DOM-006",
+      "type": "dom",
+      "title": "Promotion Mode Settings and Deck",
+      "altitude": "logical",
+      "status": "approved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/02-logical/domain-models/DOM-006-promotion-mode-settings-and-deck.md",
+      "links": {
+        "parent": [
+          "CMP-004"
+        ],
+        "governed_by": [
+          "ADR-001",
+          "ADR-002",
+          "ADR-004",
+          "NFR-001",
+          "NFR-003",
+          "NFR-004"
+        ]
+      },
+      "reverse_links": {
+        "affected_by": [
+          "REV-008",
+          "REV-009"
+        ]
+      }
+    },
     "EXT-001": {
       "id": "EXT-001",
       "type": "ext",
@@ -128,7 +963,11 @@
           "REV-004",
           "RFC-001"
         ],
+        "children": [
+          "CTR-001"
+        ],
         "consumed_by": [
+          "CMP-001",
           "FLW-001",
           "FLW-002",
           "FLW-004"
@@ -339,6 +1178,22 @@
           "ACT-001",
           "ACT-002",
           "ACT-003",
+          "CMP-001",
+          "CMP-002",
+          "CMP-003",
+          "CMP-004",
+          "CMP-005",
+          "CTR-001",
+          "CTR-002",
+          "CTR-003",
+          "CTR-004",
+          "CTR-005",
+          "CTR-006",
+          "CTR-007",
+          "DOM-001",
+          "DOM-002",
+          "DOM-005",
+          "DOM-006",
           "EXT-001",
           "FLW-001",
           "FLW-002",
@@ -372,6 +1227,17 @@
           "ACT-001",
           "ACT-002",
           "ACT-003",
+          "CMP-001",
+          "CMP-002",
+          "CMP-003",
+          "CMP-004",
+          "CMP-005",
+          "CTR-003",
+          "CTR-004",
+          "CTR-005",
+          "CTR-006",
+          "CTR-007",
+          "DOM-003",
           "FLW-001",
           "FLW-002",
           "FLW-003",
@@ -393,6 +1259,22 @@
       "links": {},
       "reverse_links": {
         "governs": [
+          "CMP-001",
+          "CMP-002",
+          "CMP-003",
+          "CMP-004",
+          "CMP-005",
+          "CTR-002",
+          "CTR-003",
+          "CTR-004",
+          "CTR-005",
+          "CTR-006",
+          "CTR-007",
+          "DOM-002",
+          "DOM-003",
+          "DOM-004",
+          "DOM-005",
+          "DOM-006",
           "FLW-001",
           "FLW-002",
           "FLW-003",
@@ -423,6 +1305,22 @@
         ],
         "governs": [
           "ACT-003",
+          "CMP-001",
+          "CMP-002",
+          "CMP-003",
+          "CMP-004",
+          "CMP-005",
+          "CTR-002",
+          "CTR-004",
+          "CTR-005",
+          "CTR-006",
+          "CTR-007",
+          "DOM-001",
+          "DOM-002",
+          "DOM-003",
+          "DOM-004",
+          "DOM-005",
+          "DOM-006",
           "FLW-001",
           "FLW-002",
           "FLW-004",
@@ -527,6 +1425,122 @@
       "reverse_links": {},
       "verdict": "approved"
     },
+    "REV-005": {
+      "id": "REV-005",
+      "type": "rev",
+      "title": "Review Access, Identity, and Pairing Logical Design Pass 1",
+      "altitude": "logical",
+      "status": "resolved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-18",
+      "path": "design/governance/reviews/REV-005-review-access-identity-and-pairing-logical-design-pass-1.md",
+      "links": {
+        "affects": [
+          "CMP-001",
+          "CTR-001",
+          "CTR-002",
+          "DOM-001",
+          "DOM-002"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "changes_requested"
+    },
+    "REV-006": {
+      "id": "REV-006",
+      "type": "rev",
+      "title": "Review Catalog and Inventory Logical Design Pass 1",
+      "altitude": "logical",
+      "status": "resolved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-18",
+      "path": "design/governance/reviews/REV-006-review-catalog-and-inventory-logical-design-pass-1.md",
+      "links": {
+        "affects": [
+          "CMP-002",
+          "CTR-003",
+          "CTR-004",
+          "DOM-003",
+          "DOM-004"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "changes_requested"
+    },
+    "REV-007": {
+      "id": "REV-007",
+      "type": "rev",
+      "title": "Review Reviews and Moderation Logical Design Pass 1",
+      "altitude": "logical",
+      "status": "resolved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-18",
+      "path": "design/governance/reviews/REV-007-review-reviews-and-moderation-logical-design-pass-1.md",
+      "links": {
+        "affects": [
+          "CMP-003",
+          "CTR-005",
+          "DOM-005"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "changes_requested"
+    },
+    "REV-008": {
+      "id": "REV-008",
+      "type": "rev",
+      "title": "Review Promotion Mode and Gated Media Logical Design Pass 1",
+      "altitude": "logical",
+      "status": "resolved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-18",
+      "path": "design/governance/reviews/REV-008-review-promotion-mode-and-gated-media-logical-design-pass-1.md",
+      "links": {
+        "affects": [
+          "CMP-004",
+          "CMP-005",
+          "CTR-006",
+          "CTR-007",
+          "DOM-006"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "changes_requested"
+    },
+    "REV-009": {
+      "id": "REV-009",
+      "type": "rev",
+      "title": "Review 1,000ft Logical Design Pass 2",
+      "altitude": "logical",
+      "status": "resolved",
+      "owner": "@zalmb8",
+      "updated": "2026-12-19",
+      "path": "design/governance/reviews/REV-009-review-1-000ft-logical-design-pass-2.md",
+      "links": {
+        "affects": [
+          "CMP-001",
+          "CMP-002",
+          "CMP-003",
+          "CMP-004",
+          "CMP-005",
+          "CTR-001",
+          "CTR-002",
+          "CTR-003",
+          "CTR-004",
+          "CTR-005",
+          "CTR-006",
+          "CTR-007",
+          "DOM-001",
+          "DOM-002",
+          "DOM-003",
+          "DOM-004",
+          "DOM-005",
+          "DOM-006"
+        ]
+      },
+      "reverse_links": {},
+      "verdict": "approved"
+    },
     "RFC-001": {
       "id": "RFC-001",
       "type": "rfc",
@@ -559,6 +1573,22 @@
           "ACT-001",
           "ACT-002",
           "ACT-003",
+          "ADR-001",
+          "ADR-002",
+          "ADR-003",
+          "ADR-004",
+          "CMP-001",
+          "CMP-002",
+          "CMP-003",
+          "CMP-004",
+          "CMP-005",
+          "CTR-002",
+          "CTR-003",
+          "CTR-004",
+          "CTR-005",
+          "CTR-006",
+          "CTR-007",
+          "DOM-002",
           "EXT-001",
           "FLW-001",
           "FLW-002",
@@ -604,6 +1634,17 @@
           "ACT-001",
           "ACT-002",
           "ACT-003",
+          "CMP-001",
+          "CMP-002",
+          "CMP-003",
+          "CMP-004",
+          "CMP-005",
+          "CTR-002",
+          "CTR-003",
+          "CTR-004",
+          "CTR-005",
+          "CTR-006",
+          "CTR-007",
           "EXT-001",
           "FLW-001",
           "FLW-002",

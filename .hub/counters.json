@@ -1,8 +1,12 @@
 {
   "ACT": 3,
+  "ADR": 4,
+  "CMP": 5,
+  "CTR": 7,
+  "DOM": 6,
   "EXT": 1,
   "FLW": 5,
   "NFR": 4,
-  "REV": 4,
+  "REV": 9,
   "RFC": 1
 }
