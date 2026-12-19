@@ -4,12 +4,12 @@
   "CMP": 5,
   "CTR": 7,
   "DOM": 6,
-  "EPC": 3,
+  "EPC": 6,
   "EXT": 1,
   "FLW": 5,
   "NFR": 4,
   "REV": 9,
   "RFC": 1,
-  "STR": 17,
-  "VER": 3
+  "STR": 34,
+  "VER": 6
 }
