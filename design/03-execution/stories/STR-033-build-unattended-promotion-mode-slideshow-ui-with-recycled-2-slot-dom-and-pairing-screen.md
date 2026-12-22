@@ -37,6 +37,10 @@ Build the full-screen, unattended Promotion Mode Display Client route (`src/app/
 - Co-Host Promotion Mode Settings & Preview UI (owned by `STR-034`).
 - Any Google OAuth sign-in, admin controls, or interactive Review forms on `/promotion` (`NFR-001`, `FLW-003`).
 
+## Story Dependencies
+
+`STR-009` (`authenticatePage`), `STR-010` (pairing routes), `STR-016` (gated media), `STR-031` (deck route), `STR-032` (`offline-store.ts`, `polling.ts`, `public/promotion-sw.js`).
+
 ## Target Files / Modules
 
 - `home-bar-app:src/app/promotion/page.tsx` — Dedicated full-screen TV/tablet Promotion Mode Server Component entry route (`isPromotionRoute: true`, `isCheckIn: false`, zero-data SSR gate).
@@ -46,13 +50,17 @@ Build the full-screen, unattended Promotion Mode Display Client route (`src/app/
 
 ## Implementation Details
 
+0. **Offline Shell Registration & Boot:**
+   - `PromotionDisplayShell` registers `/promotion-sw.js` with `{ scope: "/promotion" }`. After the first successful `200` check-in in each document it awaits `navigator.serviceWorker.ready` and posts `{ type: "CACHE_SHELL", assetUrls }` with the `/_next/static/*` URLs from `performance.getEntriesByType("resource")`, `document.scripts`, and stylesheets. Registration failure is logged and non-fatal.
+   - When `initialPaired` is `true` (including the cached offline document), run `evaluateColdBootCache` before rendering anything, then start polling.
+
 1. **Zero-Data Server Gate (`src/app/promotion/page.tsx`, `NFR-001`, `CTR-002`):**
    - Export `dynamic = "force-dynamic"` and `metadata = { title: "Home Bar — Promotion Mode", robots: { index: false, follow: false } }`.
-   - Call `authenticateRequest(req, { allowedPrincipals: ["DISPLAY_SESSION"], isPromotionRoute: true, isCheckIn: false, failureMode: "promotion_pairing_screen" })`. (`isCheckIn: false` guarantees HTML navigation never writes `last_check_in_at`; only `GET /api/v1/promotion/deck` counts as a check-in per `CTR-002`.)
-   - **Strict Zero-Data SSR Rule:** NEVER query or pass Cocktails, Hero Photos, Reviews, or Rolling QR Tokens from the Server Component. Pass only `{ initialPaired: boolean }` (`true` iff `DISPLAY_SESSION` verified; `false` for anonymous, revoked/expired display, Co-Host without `hb_display`, or Guest Pass without `hb_display`, forwarding any `Set-Cookie: hb_display=; Max-Age=0` clear header when stale).
+   - Call `STR-009`'s `authenticatePage({ allowedPrincipals: ["DISPLAY_SESSION"], isPromotionRoute: true, isCheckIn: false, failureMode: "promotion_pairing_screen" } satisfies RoutePolicy)`, which reads Next.js `headers()` / `cookies()`. (`isCheckIn: false` guarantees HTML navigation never writes `last_check_in_at`; only `GET /api/v1/promotion/deck` counts as a check-in per `CTR-002`.)
+   - **Strict Zero-Data SSR Rule:** NEVER query or pass Cocktails, Hero Photos, Reviews, or Rolling QR Tokens from the Server Component. Pass only `{ initialPaired: boolean }` (`true` iff `DISPLAY_SESSION` verified; `false` for anonymous, revoked/expired display, Co-Host without `hb_display`, or Guest Pass without `hb_display`). A Server Component never emits `Set-Cookie`; a stale `hb_display` is cleared by the pairing Route Handler (§2).
    - Render a clean full-viewport (`h-dvh w-screen overflow-hidden bg-neutral-950 text-neutral-100 select-none`) container hosting `<PromotionDisplayShell initialPaired={initialPaired} />` with zero main-app navigation chrome.
 2. **Minimal Unpaired Pairing Code / Pairing QR Screen (`PairingScreen.tsx`, `FLW-003`, `CTR-002`):**
-   - On mount in `Unpaired` state, call `wipeDisplayCache()` first to guarantee zero stale cached Cocktail data remains, then issue `POST /api/v1/promotion/pairings` (`credentials: "same-origin"`, body `{}`).
+   - On mount in `Unpaired` state, call `wipeDisplayCache()` first to guarantee zero stale cached Cocktail data remains, then issue `POST /api/v1/promotion/pairings` (`credentials: "same-origin"`, body `{}`). If that **initial** request returns `401 DISPLAY_SESSION_*` (the response clears the stale `hb_display` cookie), retry exactly once.
    - Display **only**: household header (`"Home Bar — Pair Display"`), large monospace `pairingCode` (`XXXX-XXXX`), high-contrast scannable `<QrCodeSvg value={approvalUrl} />` (encoding `CTR-002`'s `/admin/displays/pair?code=XXXX-XXXX`), concise pairing instructions (`"Scan with a Co-Host phone or enter this code under Admin → Paired Displays"`), and a subtle countdown timer to `expiresAt` (`<= 10m`). Zero Cocktail data, zero admin links, zero Google sign-in button.
    - Poll `POST /api/v1/promotion/pairings/claim` (`credentials: "same-origin"`, body `{}`) via **chained `setTimeout`** every **`3,000 ms`** (`20 req/min`, safely inside `CTR-002`'s `30 req/min` ceiling):
      - `200 OK` `{ status: "claimed" }` → cancel claim timer and invoke `onPaired()`, triggering the polling controller's first `GET /api/v1/promotion/deck` check-in (`Unpaired -> ActiveOnline`).
@@ -92,6 +100,8 @@ Build the full-screen, unattended Promotion Mode Display Client route (`src/app/
          - `displayedCommentModeratedOrChanged = currentComment !== null && (!matchingNewSlide || !matchingNewSlide.highRaterComments.some((c) => c.reviewId === currentComment.reviewId && c.updatedAt === currentComment.updatedAt))`
          - `standbyFlip = (currentDeck.slides.length === 0) !== (newDeck.slides.length === 0)`
        - **If `activeSlideBecameIneligible || displayedCommentModeratedOrChanged || standbyFlip`:** Cancel active slide/comment timers and apply `newDeck` **immediately** (advancing to the next valid slide or updated comment set so out-of-stock Cocktails and moderated Reviews vanish within `<= 60s`).
+       - **Always prune the active slide's whole comment list:** if any comment in it (displayed or not) is missing from `matchingNewSlide` or has a new `updatedAt`, replace the list with the new one at once and restart the comment timer, so a hidden comment can never rotate into view.
+       - **Always re-check the preloaded incoming slide:** if it is absent from `newDeck`, discard it, call `revokeSlotUrls(incomingSlot)`, and preload from `newDeck` instead; if present, use its new data.
        - **Otherwise:** Stage `newDeck` into `pendingDeck` for clean application at the next slide transition, **and** update the visible slide's `qrUrl` (and `standbyQrUrl`) in place immediately if `matchingNewSlide.qrUrl !== currentSlide.qrUrl` (ensuring House Code rotations refresh the on-screen QR code within `<= 60s` without jarring the photo transition).
 5. **Visual States, Standby Screen, QR Fallback & Deterministic Initials Avatar (`FLW-003`, `NFR-003`):**
    - **Active Slide View:** Hero Photo (`alt={slide.name}`), Cocktail name (`text-4xl lg:text-6xl font-semibold`), short description, `keyIngredients[]` badges (up to 6), `aggregateRating` (`"${averageRating.toFixed(1)} ★ (${reviewCount})"` when `reviewCount > 0`, else `"Be the first to rate!"`), optional High-Rater Comment card (`rating.toFixed(1) ★`, plain-text `comment`, `authorDisplayName`, avatar `<img>` or deterministic initials badge `computeInitials(authorDisplayName)`), and crisp high-contrast QR card (`<QrCodeSvg value={slide.qrUrl} />` + `"Scan for recipe & menu"`).
@@ -102,6 +112,8 @@ Build the full-screen, unattended Promotion Mode Display Client route (`src/app/
 
 ## Acceptance Criteria
 
+- [ ] A hidden comment that is not currently displayed is removed from the active slide at once, and a preloaded slide absent from the new deck is never shown.
+- [ ] `PairingScreen` retries its initial pairing request once on `401 DISPLAY_SESSION_*`, and the Service Worker is registered so a fully offline reload resumes the slideshow.
 - [ ] Unpaired visits to `/promotion` (including authenticated `COHOST_BROWSER` or `GUEST_PASS` browsers without `hb_display`) serialize zero Cocktail, Photo, Review, or Rolling QR data in SSR HTML/DOM, wipe any stale local cache, render the `XXXX-XXXX` Pairing Code + SVG Pairing QR, and auto-regenerate a fresh code when `10m` expires without showing an error modal.
 - [ ] Paired `/promotion` renders slides inside a fixed recycled 2-slot DOM container (`slot-0` and `slot-1`), preloading slide `N+1` via `ObjectURL` + `img.decode()` and revoking retired Hero Photo and avatar `ObjectURL`s immediately after exit so active `ObjectURL`s remain strictly `<= 2` Hero Photos + active slide's avatars.
 - [ ] In-slide comment rotation schedules a chained `setTimeout` **only** when `rotateCommentsWithinSlide === true && highRaterComments.length >= 2 && commentRotationSeconds < slideDurationSeconds`; 0-comment slides render no empty comment box; `null` or uncached reviewer avatars render a deterministic initials badge.

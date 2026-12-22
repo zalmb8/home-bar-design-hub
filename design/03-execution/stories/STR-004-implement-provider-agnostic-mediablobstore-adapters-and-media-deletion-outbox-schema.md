@@ -18,14 +18,14 @@ links:
 # STR-004: Implement Provider-Agnostic MediaBlobStore Adapters and Media Deletion Outbox Schema
 
 ## Goal
-Implement the provider-agnostic `MediaBlobStore` interface (`put`, `getStream`, `delete`, `listPrefix`) with private Cloudflare R2 (`@aws-sdk/client-s3`) and local filesystem adapters, together with the PostgreSQL `media_deletion_outbox` Drizzle schema and initial SQL migration so `EPC-003` can store WebP derivatives and execute transactional blob cleanup with zero provider lock-in.
+Implement the provider-agnostic `MediaBlobStore` interface (`put`, `getStream`, `delete`, `listPrefix`) with private Cloudflare R2 (`@aws-sdk/client-s3`) and local filesystem adapters, together with the PostgreSQL `media_deletion_outbox` Drizzle schema and SQL migration so `EPC-003` can store WebP derivatives and execute transactional blob cleanup with zero provider lock-in.
 
 ## Scope
 **In Scope:**
 
 - `src/lib/media/blob-store.ts`: `MediaBlobStore` interface, strict immutable media key/prefix validation, `R2MediaBlobStore` (`@aws-sdk/client-s3` private-bucket-only adapter), `LocalFsMediaBlobStore` (atomic temp-write + rename adapter for local dev/test/self-hosting), and `getMediaBlobStore()` / `createMediaBlobStore()` factories.
 - `src/db/schema/media-outbox.ts`: Drizzle PostgreSQL schema for `media_deletion_outbox` (`id`, `object_key`, `created_at`, `attempts`, `last_error`, `next_retry_at`) plus due-retry index, exported via `src/db/schema/index.ts`.
-- Initial Drizzle SQL migration (`drizzle/0000_media_deletion_outbox.sql` and Drizzle metadata journal) establishing `media_deletion_outbox` in PostgreSQL 16.
+- Drizzle SQL migration (Drizzle Kit's next sequential filename at merge time, plus journal metadata) establishing `media_deletion_outbox` in PostgreSQL 16.
 
 **Out of Scope:**
 
@@ -36,7 +36,8 @@ Implement the provider-agnostic `MediaBlobStore` interface (`put`, `getStream`, 
 ## Target Files / Modules
 - `home-bar-app:src/lib/media/blob-store.ts`
 - `home-bar-app:src/db/schema/media-outbox.ts`
-- `home-bar-app:drizzle/0000_media_deletion_outbox.sql`
+- `home-bar-app:src/db/schema/index.ts` *(adds the `media-outbox` export)*
+- `home-bar-app:drizzle/<next>_media_deletion_outbox.sql` *(next sequential Drizzle Kit name at merge time)*
 
 ## Implementation Details
 1. **`MediaBlobStore` Interface & Key Validation (`src/lib/media/blob-store.ts`):**
@@ -46,7 +47,7 @@ Implement the provider-agnostic `MediaBlobStore` interface (`put`, `getStream`, 
 
      export interface MediaBlobPutInput {
        key: string;
-       body: Buffer | Uint8Array;
+       body: Buffer | Uint8Array | Readable;
        contentType: string;
      }
 
@@ -77,21 +78,21 @@ Implement the provider-agnostic `MediaBlobStore` interface (`put`, `getStream`, 
      - `assertValidMediaPrefix(prefix)` allows only `""`, `"cocktails/"`, `"avatars/"`, or safe sub-prefixes under `cocktails/` or `avatars/` containing only `[a-z0-9/_-]` with zero `..` segments.
 2. **Cloudflare R2 / S3-Compatible Adapter (`R2MediaBlobStore`):**
    - Backed by `@aws-sdk/client-s3` (`S3Client` configured with `region: config.region` defaulting `"auto"`, `endpoint: config.endpoint`, `credentials: { accessKeyId, secretAccessKey }`, and bounded request timeouts).
-   - `put({ key, body, contentType })`: calls `assertValidMediaKey(key)` and sends `PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType })`. **NEVER** passes public `ACL` headers (`NFR-001`, `ADR-003`).
+   - `put({ key, body, contentType })`: calls `assertValidMediaKey(key)` and sends `PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType })`. **NEVER** passes public `ACL` headers (`NFR-001`, `ADR-003`). A `Readable` body is collected into a `Buffer` first, because S3 needs a known length and Home Bar objects are small derivatives.
    - `getStream(key)`: calls `assertValidMediaKey(key)` and sends `GetObjectCommand({ Bucket, Key: key })`. Returns `null` when S3 responds with `NoSuchKey` or HTTP `404`. Returns `{ stream, contentLength, contentType }` streaming directly from the SDK `Body` (`Readable.fromWeb` when Web stream or passthrough `Readable`) without buffering the entire file in container RAM (`ADR-003` §4).
    - `delete(key)`: calls `assertValidMediaKey(key)` and sends `DeleteObjectCommand({ Bucket, Key: key })`. Strictly idempotent: missing keys (`NoSuchKey` / `404`) resolve cleanly without throwing (`ADR-003` §5.2).
    - `listPrefix(prefix)`: calls `assertValidMediaPrefix(prefix)` and implements an `async function*` paginating `ListObjectsV2Command({ Bucket, Prefix: prefix, ContinuationToken })`, yielding `{ key, lastModified, sizeBytes }` for every object (`EPC-003` orphan sweeper and export).
 3. **Local Filesystem Adapter (`LocalFsMediaBlobStore`):**
    - Resolves `rootDir = path.resolve(config.localMediaDir)`.
    - Helper `resolveSafePath(key)`: validates key/prefix, computes `target = path.resolve(rootDir, key)`, and asserts `target.startsWith(rootDir + path.sep)` before any filesystem operation.
-   - `put({ key, body })`: ensures parent directories (`fs.mkdir(path.dirname(target), { recursive: true })`), writes to a sibling temporary file `.tmp-${crypto.randomUUID()}` with `mode: 0o600`, and atomically renames (`fs.rename`) to `target` so concurrent readers never observe partial WebP files.
+   - `put({ key, body })`: ensures parent directories (`fs.mkdir(path.dirname(target), { recursive: true })`), writes `body` (piping a `Readable` with `stream/promises` `pipeline`) to a sibling temporary file `.tmp-${crypto.randomUUID()}` with `mode: 0o600`, removes it on failure, and atomically renames (`fs.rename`) to `target` so concurrent readers never observe partial WebP files.
    - `getStream(key)`: calls `fs.stat(target)` (returning `null` on `ENOENT`), and returns `{ stream: fs.createReadStream(target), contentLength: stat.size, contentType: "image/webp" }`.
    - `delete(key)`: calls `fs.rm(target, { force: true })` so deleting a nonexistent key succeeds idempotently.
    - `listPrefix(prefix)`: walks `rootDir` filtered by `prefix`, skips temporary `.tmp-*` files and missing root/prefix directories cleanly (yielding zero items rather than throwing `ENOENT`), and yields `{ key: posixRelativePath, lastModified: stat.mtime, sizeBytes: stat.size }`.
 4. **Factory Wiring (`getMediaBlobStore` & `createMediaBlobStore`):**
    - `createMediaBlobStore(config)` constructs either `R2MediaBlobStore` or `LocalFsMediaBlobStore` explicitly (used by unit/integration tests without mutating global env).
    - `getMediaBlobStore()` returns a lazily initialized process singleton driven by `getEnv().MEDIA_STORE_MODE`.
-5. **Drizzle Schema & Migration (`src/db/schema/media-outbox.ts` & `drizzle/0000_media_deletion_outbox.sql`):**
+5. **Drizzle Schema & Migration (`src/db/schema/media-outbox.ts` & its migration):**
    - Exact PostgreSQL table `media_deletion_outbox` matching `CMP-005` (*Owned Data & State*) and `ADR-003` §5:
      | Column | PostgreSQL Type | Constraints / Notes |
      | :--- | :--- | :--- |
@@ -103,7 +104,7 @@ Implement the provider-agnostic `MediaBlobStore` interface (`put`, `getStream`, 
      | `next_retry_at` | `timestamptz` | `NOT NULL DEFAULT NOW()` (due immediately for post-commit drain; shifted forward with exponential backoff by `EPC-003` on failure). |
    - Index: `idx_media_deletion_outbox_next_retry_at` on `(next_retry_at ASC, created_at ASC)` for bounded due-row polling.
    - Export `mediaDeletionOutbox`, `MediaDeletionOutboxRow`, and `NewMediaDeletionOutboxRow` from `src/db/schema/media-outbox.ts` and re-export from `src/db/schema/index.ts`.
-   - Generate `drizzle/0000_media_deletion_outbox.sql` via `npm run db:generate` and verify clean application via `npm run db:migrate` against PostgreSQL 16.
+   - Generate the migration with `npm run db:generate` (never hard-code its sequence number) and verify it applies with `npm run db:migrate` against PostgreSQL 16.
    - Note explicitly in schema comment that `media_deletion_outbox` is strictly excluded from all portable backups (`CTR-007`).
 
 ## Acceptance Criteria

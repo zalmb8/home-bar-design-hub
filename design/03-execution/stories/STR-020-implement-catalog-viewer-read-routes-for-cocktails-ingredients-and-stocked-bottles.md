@@ -34,7 +34,8 @@ Implement the `CTR-003` Catalog Viewer read service (`src/modules/catalog/read-s
   - `home-bar-app:src/app/api/v1/bottles/route.ts`
 - Query-parameter validation and normalization (`makeableOnly`, `q`, `brand`, `bottleId`, repeatable `ingredientId`/`baseSpirit`/`flavorProfile`/`tag`/`category`, `inStock`, `includeBottles`, allowlisted `sort`, strict `limit` `1..100` / `offset >= 0`).
 - `CTR-005` in-process hydration (`getAggregateRatings`, `getCocktailTotalReviewCount`) with fail-closed `503 SERVICE_UNAVAILABLE` on DB error and strict omission of `totalReviewCount` for Bar Guests and `read`/`write` API Tokens.
-- Registration of all five `CTR-003` routes and Zod schemas in `home-bar-app:src/lib/openapi/registry.ts`.
+- `getCatalogFilterFacets()` in-process query powering `STR-023`'s filter chips.
+- Registration of all five `CTR-003` routes and Zod schemas (`src/lib/openapi/registry.ts`), appended to `home-bar-app:src/lib/openapi/manifest.ts`.
 
 **Out of Scope:**
 
@@ -45,12 +46,13 @@ Implement the `CTR-003` Catalog Viewer read service (`src/modules/catalog/read-s
 
 ## Target Files / Modules
 
-- `home-bar-app:src/modules/catalog/read-service.ts` — Exports `listCocktails`, `getCocktailDetail`, `listIngredients`, `getIngredientDetail`, `listBottles`, query parser schemas, and injectable `CTR-005` review-projection adapter.
+- `home-bar-app:src/modules/catalog/read-service.ts` — Exports `listCocktails`, `getCocktailDetail`, `listIngredients`, `getIngredientDetail`, `listBottles`, `getCatalogFilterFacets`, query parser schemas, and injectable `CTR-005` review-projection adapter.
 - `home-bar-app:src/app/api/v1/cocktails/route.ts` — `GET /api/v1/cocktails` handler + OpenAPI registration.
 - `home-bar-app:src/app/api/v1/cocktails/[cocktailId]/route.ts` — `GET /api/v1/cocktails/{cocktailId}` handler + OpenAPI registration.
 - `home-bar-app:src/app/api/v1/ingredients/route.ts` — `GET /api/v1/ingredients` handler + OpenAPI registration.
 - `home-bar-app:src/app/api/v1/ingredients/[ingredientId]/route.ts` — `GET /api/v1/ingredients/{ingredientId}` handler + OpenAPI registration.
 - `home-bar-app:src/app/api/v1/bottles/route.ts` — `GET /api/v1/bottles` handler + OpenAPI registration.
+- `home-bar-app:src/lib/openapi/manifest.ts` — Appends the five `CTR-003` route registrations.
 
 ## Implementation Details
 
@@ -69,10 +71,11 @@ Implement the `CTR-003` Catalog Viewer read service (`src/modules/catalog/read-s
        isCheckIn: false,
        rateLimitBucket: "api_read",
        failureMode: "api_json",
-     } as const;
+     } satisfies RoutePolicy;
      ```
    - Active sole `DISPLAY_SESSION` (`hb_display`) is evaluated auth-before-scope by `authenticateRequest` (`401 DISPLAY_SESSION_*` clearing cookie before `403 FORBIDDEN_SCOPE` preserving cookie).
-   - Emit `buildApiJsonHeaders(requestId, auth.rateLimitHeaders)` (`Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`, `Vary: Authorization, Cookie`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id`, plus `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` on `2xx` `API_TOKEN` responses) and forward any stale-cookie `Set-Cookie` clear headers from `auth`.
+   - Emit `buildApiJsonHeaders(requestId, auth.rateLimitHeaders)` (`Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`, `Vary: Authorization, Cookie`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id`, plus `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` on `2xx` `API_TOKEN` responses) and forward `auth.setCookieHeaders` (stale-cookie clears).
+   - Validation failures use `details.fields` entries shaped `{ field, code, message }`.
 
 2. **Strict Query Parsing & Normalization (`CTR-003`, `STR-003`):**
    - Use `parsePaginationParams` (`limit` `1..100` default `50`, `offset >= 0` default `0`, strict `422 VALIDATION_ERROR` with zero clamping), `parseSearchQuery` (`q` trimmed `<= 200` chars; empty/whitespace → `null`), and `parseSortParam` from `src/lib/http/pagination.ts`.
@@ -83,6 +86,7 @@ Implement the `CTR-003` Catalog Viewer read service (`src/modules/catalog/read-s
    - **Repeatable facet normalization:** For `baseSpirit`, `flavorProfile`, `tag` (and `category` on `/ingredients`), read `searchParams.getAll(param)`, map each element through `.trim().toLowerCase()`, drop empty strings, and deduplicate. Unknown `category` values after normalization throw `422 VALIDATION_ERROR`. Uppercase inputs (e.g., `?baseSpirit=Gin&baseSpirit=bourbon`) normalize cleanly to `["gin", "bourbon"]`.
 
 3. **`GET /api/v1/cocktails` (`listCocktails`):**
+   - **`matchedBottles[]` with `q` + `brand`:** both filters apply to Cocktails with `AND` (intersection). `matchedBottles[]` is the union, deduplicated by bottle ID, of bottles matching `brand` (and `bottleId`, intersected when both are given) and bottles whose `brandName` matches `q`, each subject to `matchesBottle(C, B)` and the `makeableOnly` stock rule.
    - Filters (AND across dimensions; OR within repeatable dimensions):
      - `makeableOnly` (default `true`): when `true`, apply `cocktailIsMakeableSql(cocktails.id)`.
      - `brand` (trimmed `<= 120` chars, empty → `null`) and/or `bottleId`: apply `cocktailMatchesBottleFilterSql(cocktails.id, { brand, bottleId, makeableOnly })` (`STR-019` `REV-002 [D3]`).
@@ -99,7 +103,8 @@ Implement the `CTR-003` Catalog Viewer read service (`src/modules/catalog/read-s
    - Return `200 OK` via `buildPaginatedResponse(items, total, { limit, offset })`.
 
 4. **`GET /api/v1/cocktails/{cocktailId}` (`getCocktailDetail`):**
-   - Validate `cocktailId` UUID (`400 BAD_REQUEST`); load Cocktail row (`404 NOT_FOUND` if missing).
+   - Exact service signature: `getCocktailDetail(cocktailId: string, opts: { includeTotalReviewCount?: boolean }): Promise<CocktailDetail | null>`. It returns `null` when the Cocktail is missing (`STR-023` SSR redirects on `null`); the HTTP route maps `null` to `404 NOT_FOUND`.
+   - The route validates `cocktailId` UUID (`400 BAD_REQUEST`) before calling it.
    - Load ordered `recipe_items` (`display_order ASC, id ASC`) joined with `canonical_ingredients` and all child `stocked_bottles` for referenced `ingredient_id`s:
      - Compute `ingredient.stockMode`, `ingredient.inStock` (`effectiveInStock`), `isSatisfied`, `isMakeable`, and `missingRequiredItems`.
      - When `pinnedBottleId !== null`: serialize `pinnedBottle: { id, brandName, inStock, note }` and **`availableBottles: []`**.
@@ -108,8 +113,10 @@ Implement the `CTR-003` Catalog Viewer read service (`src/modules/catalog/read-s
    - Hydrate strictly non-null `aggregateRating` via `CTR-005` `getAggregateRatings([cocktailId])` (fail-closed `503` on DB error).
    - **Co-Host / `admin`-only `totalReviewCount` (`CTR-003`, `REV-004 [D6]`, `NFR-001`):**
      - Define `const includeTotalReviewCount = auth.principalType === "COHOST_BROWSER" || (auth.principalType === "API_TOKEN" && auth.apiTokenScope === "admin");`.
-     - When `true`, query `await getCocktailTotalReviewCount(db, cocktailId)` (fail-closed `503` on DB error) and attach `totalReviewCount` integer to the JSON object.
+     - The route passes it as `opts.includeTotalReviewCount`. When `true`, the service queries `await getCocktailTotalReviewCount(db, cocktailId)` (fail-closed `503` on DB error) and attach `totalReviewCount` integer to the JSON object.
      - When `false` (`GUEST_PASS`, `BAR_GUEST_AUTH_UNLOCKED`, `API_TOKEN (read | write)`), **omit** `totalReviewCount` completely so hidden-Review existence is never leaked.
+
+   **Filter facets (`read-service.ts`, in-process only, no HTTP route):** `getCatalogFilterFacets(): Promise<{ baseSpirits: string[]; flavorProfiles: string[]; tags: string[] }>` returns the distinct non-null values across all Cocktails, each sorted `ASC` (`unnest` for the two array columns). Callers authenticate first.
 
 5. **`GET /api/v1/ingredients`, `GET /api/v1/ingredients/{ingredientId}`, and `GET /api/v1/bottles`:**
    - **`GET /api/v1/ingredients`:** Filter by `q` (`canonical_ingredients.name` OR `EXISTS` child `stocked_bottles.brand_name`), normalized repeatable `category`, and optional `inStock` (`ingredientEffectiveInStockSql`). Sort by allowlist `["name", "-name", "category", "-updatedAt"]` (default `"name"`, tie-break `id ASC`). Return `{ id, name, category, stockMode, directInStock, inStock, bottleCount, inStockBottleCount, referencingCocktailCount, bottles, createdAt, updatedAt }`:
@@ -118,7 +125,7 @@ Implement the `CTR-003` Catalog Viewer read service (`src/modules/catalog/read-s
    - **`GET /api/v1/ingredients/{ingredientId}`:** Validate UUID (`400`), `404` if missing, always populate `bottles: StockedBottleSummary[]` (`[]` when `bottleCount === 0`).
    - **`GET /api/v1/bottles`:** Filter by `q` (`brand_name` OR `note`), optional `ingredientId` (malformed → `422`; nonexistent → `200` empty), and optional `inStock`. Sort by allowlist `["brandName", "-brandName", "-updatedAt"]` (default `"brandName"`, tie-break `id ASC`). Return `{ id, ingredientId, ingredientName, ingredientCategory, brandName, inStock, note, pinnedCocktailCount, createdAt, updatedAt }`.
 
-6. **OpenAPI 3.1 Registration (`src/lib/openapi/registry.ts`):**
+6. **OpenAPI 3.1 Registration (`src/lib/openapi/registry.ts` + `manifest.ts`):**
    - Register Zod request query/path schemas, `200 OK` response schemas (documenting nullable `bottles` on `/ingredients` and optional `totalReviewCount` on `/cocktails/{cocktailId}`), and error envelopes (`400`, `401`, `403`, `404`, `422`, `429`, `503`) for all five `CTR-003` routes.
 
 ## Acceptance Criteria
@@ -145,4 +152,5 @@ Implement the `CTR-003` Catalog Viewer read service (`src/modules/catalog/read-s
 
 ## Verification
 
+- Story prerequisites: `STR-003`, `STR-009`, `STR-019`, `STR-026` (the default `CTR-005` adapter imports `src/modules/reviews/projections.ts`).
 - Verified by `VER-004` (`home-bar-app:tests/catalog/read-routes.integration.test.ts`, Cases `T12`–`T15`) executed via `npm run test:integration -- tests/catalog/read-routes.integration.test.ts` in `home-bar-app`.

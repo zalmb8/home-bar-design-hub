@@ -28,7 +28,7 @@ Implement the same-origin authenticated WebP media streaming service and Next.js
 - Shared media streaming service (`src/modules/media/media-streaming.ts`) implementing Cocktail Photo and reviewer avatar authorization, per-caller eligibility scoping via `CTR-002`/`CTR-003`/`CTR-005`/`CTR-006` in-process projections, strong immutable `ETag` matching (`304 Not Modified` with zero R2 read), header construction, and zero-buffer `Readable.toWeb` streaming with client-abort stream teardown.
 - Route Handler `GET /api/v1/media/cocktails/[photoId]/[variant]/route.ts` and Route Handler `GET /api/v1/media/avatars/[userId]/[avatarHash16]/route.ts`.
 - Integration with `CMP-001` `authenticateRequest(req, routePolicy)` (`isPromotionRoute: false`, `isCheckIn: false`, `failureMode: "api_json"`, `rateLimitBucket: "api_read"` `120 req/min` burst `30` per `apiTokenId` with `5m`-throttled `last_used_at`), forwarding any stale-cookie `Set-Cookie: ...; Max-Age=0` headers onto `200`, `304`, and error responses.
-- Registration of both `GET /api/v1/media/*` routes, parameters, binary `image/webp` responses, and error codes in `src/lib/openapi/registry.ts` (`GET /api/v1/openapi.json`).
+- Registration of both `GET /api/v1/media/*` routes, parameters, binary `image/webp` responses, and error codes via `STR-003`'s registry, appended to `src/lib/openapi/manifest.ts` (`GET /api/v1/openapi.json`).
 
 **Out of Scope:**
 
@@ -37,11 +37,17 @@ Implement the same-origin authenticated WebP media streaming service and Next.js
 - Promotion Display Client Cache API storage (`homebar-promo-media-v1`) and `ObjectURL` eviction (owned by `CMP-004` in `EPC-006`).
 - `POST /api/v1/admin/export` backup streaming route (owned by `STR-017`).
 
+## Story Dependencies
+
+`STR-003` (errors, `buildGatedMediaHeaders`, OpenAPI manifest), `STR-004`, `STR-007` (`CTR-002` `getUserProfilePublic`), `STR-009` (`authenticateRequest`, `RoutePolicy`), `STR-013`, `STR-014`, `STR-019` (`CTR-003`), `STR-026` (`CTR-005`), `STR-030` (`CTR-006`). The default adapters import those projection modules, so this story lands after them; injection is for tests only.
+
 ## Target Files / Modules
 
 - `home-bar-app:src/modules/media/media-streaming.ts` — Core media gating, `ETag` matching, projection wiring, and zero-buffer streaming handlers (`handleCocktailPhotoMediaRequest`, `handleAvatarMediaRequest`).
 - `home-bar-app:src/app/api/v1/media/cocktails/[photoId]/[variant]/route.ts` — Next.js App Router `GET` handler + OpenAPI 3.1 route registration.
 - `home-bar-app:src/app/api/v1/media/avatars/[userId]/[avatarHash16]/route.ts` — Next.js App Router `GET` handler + OpenAPI 3.1 route registration.
+
+- `home-bar-app:src/lib/openapi/manifest.ts` — Append both route registrations.
 
 ## Implementation Details
 
@@ -61,13 +67,14 @@ Implement the same-origin authenticated WebP media streaming service and Next.js
        isCheckIn: false,
        rateLimitBucket: "api_read",
        failureMode: "api_json",
-     } as const;
+     } satisfies RoutePolicy;
      ```
+   - `RoutePolicy` comes from `src/modules/access/types.ts`. No locked-guest flag exists or is needed: because `isPromotionRoute` is `false` and `allowedPrincipals` includes `"DISPLAY_SESSION"`, `STR-009` automatically falls `BAR_GUEST_AUTH_LOCKED` through to `hb_display` with auth-before-scope.
    - **Zero credential mixing (`ADR-002`):** When `Authorization: Bearer` is present, `authenticateRequest` evaluates only the `API Token` and never falls back to browser cookies.
    - **Route-aware multi-cookie precedence (`isPromotionRoute: false`):**
      - Valid unlocked `COHOST_BROWSER` or valid active `hb_guest_pass` (`GUEST_PASS` / `BAR_GUEST_AUTH_UNLOCKED`) takes precedence over a coexisting `hb_display` cookie (clearing any expired/revoked `hb_identity` or expired/epoch-revoked `hb_guest_pass` via `Set-Cookie: ...; Max-Age=0`), so pairing a Co-Host's or guest's browser never breaks Catalog Viewer `thumb`/`detail` photos or avatars.
      - Whenever no valid unlocked `COHOST_BROWSER` or `hb_guest_pass` authorizes the request and `hb_display` is present—including alongside a just-cleared expired/epoch-revoked `hb_guest_pass`/`hb_identity` or alongside `BAR_GUEST_AUTH_LOCKED` (so a paired household tablet survives House Code rotation per `NFR-003`)—`authenticateRequest` evaluates `hb_display` in strict **auth-before-scope** order: verifying revocation and `now - COALESCE(last_check_in_at, created_at) > 30 days` FIRST (`401 DISPLAY_SESSION_INVALID | DISPLAY_SESSION_REVOKED | DISPLAY_SESSION_EXPIRED` + clearing `hb_display`).
-   - Any `Set-Cookie` clear headers or `X-RateLimit-*` headers returned by `authenticateRequest` MUST be appended onto the outgoing `200`, `304`, or error response.
+   - Every value in `auth.setCookieHeaders` (stale-cookie clears) and `auth.rateLimitHeaders` MUST be appended onto the outgoing `200`, `304`, or error response.
    - Every `4xx`/`5xx` error returns `ADR-004` JSON (`Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id`)—never an HTML login redirect (`NFR-001`).
 
 2. **Cocktail Photo Route Evaluation (`GET /api/v1/media/cocktails/{photoId}/{variant}`):**
@@ -114,7 +121,7 @@ Implement the same-origin authenticated WebP media streaming service and Next.js
    - **Step 5 (Zero-Buffer Streaming `200 OK`):**
      - Stream `avatars/${userId}/${avatarHash16}.webp` via `blobStore.getStream(key)` → `Readable.toWeb(obj.stream)` with `req.signal` abort teardown.
 
-4. **Exact Response Headers (`CTR-007`, `ADR-003` §4, `ADR-004`):**
+4. **Exact Response Headers (`CTR-007`, `ADR-003` §4, `ADR-004`):** Build `200` and `304` headers with `STR-003`'s `buildGatedMediaHeaders(auth.requestId, etag, { byteSize, is304 })`, then append `auth.rateLimitHeaders` and `auth.setCookieHeaders`; do not restate the header list in code. The helper yields:
    - **`200 OK`:**
      - `Content-Type: image/webp`
      - `Content-Length: <byteSize>` *(when known from variant metadata or `getStream().contentLength`)*
@@ -132,7 +139,7 @@ Implement the same-origin authenticated WebP media streaming service and Next.js
 
 5. **Injectable Dependencies & OpenAPI 3.1 Registration:**
    - Accept injectable projection/blobStore dependencies in `handleCocktailPhotoMediaRequest` / `handleAvatarMediaRequest` (defaulting to the live `CTR-002`/`CTR-003`/`CTR-005`/`CTR-006` modules and singleton `MediaBlobStore`) so `VER-003` can deterministically test every auth/scope/ETag/R2-failure combination.
-   - Register both `GET` endpoints in `home-bar-app:src/lib/openapi/registry.ts` documenting `image/webp` `200`, `304`, and `400`/`401`/`403`/`404`/`429`/`503` envelopes.
+   - Register both `GET` endpoints with `STR-003`'s registry and append them to `home-bar-app:src/lib/openapi/manifest.ts`, documenting `image/webp` `200`, `304`, and `400`/`401`/`403`/`404`/`429`/`503` envelopes.
 
 ## Acceptance Criteria
 
@@ -160,4 +167,4 @@ Implement the same-origin authenticated WebP media streaming service and Next.js
 
 ## Verification
 
-- Verified by `VER-003` (`home-bar-app:tests/media/media-streaming.test.ts`, Cases `T17`–`T21`) executed via `npm run test -- tests/media/media-streaming.test.ts` in `home-bar-app`.
+- Verified by `VER-003` (`home-bar-app:tests/media/media-streaming.integration.test.ts`, Cases `T17`–`T21`) executed via `DATABASE_URL="$TEST_DATABASE_URL" npm run test:integration -- tests/media/media-streaming.integration.test.ts` in `home-bar-app` (full test env vars in `VER-003`).

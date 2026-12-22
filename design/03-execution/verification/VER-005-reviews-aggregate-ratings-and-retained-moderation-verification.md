@@ -26,19 +26,30 @@ Deterministic automated verification harness for `EPC-005` (`STR-025`–`STR-029
 
 ## Harness & Execution Command
 
-All commands execute inside `home-bar-app` against local PostgreSQL 16 (`docker-compose.yml` service `postgres` via `TEST_DATABASE_URL`) and the local `MediaBlobStore` adapter (zero external network dependencies in CI):
+All commands execute inside `home-bar-app` against the disposable PostgreSQL 16 `postgres_test` service (`docker-compose.yml`) and the local `MediaBlobStore` adapter (zero external network dependencies in CI). Playwright relies on `STR-001`'s `webServer`, which builds and starts the production standalone server against `postgres_test`; specs send `X-Forwarded-For` via `extraHTTPHeaders`.
 
 ```bash
 # Repo: home-bar-app
-# 1. Start local PostgreSQL 16 test dependency and apply Drizzle migrations
-docker compose up -d postgres
-DATABASE_URL="$TEST_DATABASE_URL" npm run db:migrate
+# Required test environment (never the development database)
+export DATABASE_URL="$TEST_DATABASE_URL"
+export APP_ORIGIN="http://127.0.0.1:3000"
+export APP_SIGNING_SECRET="test-only-signing-secret-0123456789abcdef"
+export GOOGLE_CLIENT_ID="test-client-id"
+export GOOGLE_CLIENT_SECRET="test-client-secret"
+export MEDIA_STORE_MODE=local
+export ALLOW_LOCAL_MEDIA_IN_PROD=true
+export TRUSTED_PROXY_IP_HEADER=x-forwarded-for
+export COHOST_ALLOWLIST="cohost@example.test"
 
-# 2. Run Vitest PostgreSQL 16 schema, projection, and HTTP route integration suites (T1-T21)
-DATABASE_URL="$TEST_DATABASE_URL" npx vitest run tests/reviews/
+# 1. Start the disposable test database and apply Drizzle migrations
+docker compose up -d --wait postgres_test
+npm run db:migrate
+
+# 2. Run Vitest PostgreSQL 16 schema, projection, and HTTP route integration suites (T1-T21, T25)
+npm run test:integration -- tests/reviews/
 
 # 3. Run Playwright 360px mobile Review Form & Co-Host Moderation Dashboard E2E suite (T22-T24)
-DATABASE_URL="$TEST_DATABASE_URL" npx playwright test tests/reviews/reviews-ui.spec.ts
+npx playwright test tests/reviews/reviews-ui.e2e.spec.ts --project=mobile-360
 ```
 
 ### Concrete Test Suite Layout (`home-bar-app:tests/reviews/`)
@@ -46,8 +57,8 @@ DATABASE_URL="$TEST_DATABASE_URL" npx playwright test tests/reviews/reviews-ui.s
 - `home-bar-app:tests/reviews/schema-constraints.integration.test.ts` — `T1`–`T2` (`DOM-005` Drizzle migration, `CHECK`/`UNIQUE` constraints, partial/moderation indexes, `ON DELETE CASCADE`, `ON DELETE RESTRICT`, `ON DELETE SET NULL`).
 - `home-bar-app:tests/reviews/projections.integration.test.ts` — `T3`–`T7` (all 7 `CTR-005` in-process projections).
 - `home-bar-app:tests/reviews/review-routes.integration.test.ts` — `T8`–`T14` (`GET /cocktails/{id}/reviews`, `PUT`/`DELETE /cocktails/{id}/reviews/me`, retained-hide persistence across edit & self-delete/resubmit, concurrency lock, Hard Ban 3, stale `hb_identity` precedence, CSRF `400`, `DISPLAY_SESSION`).
-- `home-bar-app:tests/reviews/moderation-routes.integration.test.ts` — `T15`–`T21` (`GET /moderation/reviews`, `GET /moderation/hides`, `POST /reviews/{id}/hide` & `/unhide`, `DELETE /moderation/hides/{hideId}`, `DELETE /reviews/{id}` non-oracle, Step-1 bulk guest removal + Step-2 `DELETE /api/v1/users/{userId}?confirm=true` integration, API Token scopes, CSRF `400`).
-- `home-bar-app:tests/reviews/reviews-ui.spec.ts` — `T22`–`T24` (Playwright `360×800` mobile Cocktail Review Form, XSS escaping, Promotion Mode notice, and Co-Host `/admin/moderation` dashboard + two-step Guest Removal UI).
+- `home-bar-app:tests/reviews/moderation-routes.integration.test.ts` — `T15`–`T21` (`GET /moderation/reviews`, `GET /moderation/hides`, `POST /reviews/{id}/hide` & `/unhide`, `DELETE /moderation/hides/{hideId}`, `DELETE /reviews/{id}` non-oracle, bulk-purge concurrency `T25`, Step-1 bulk guest removal + Step-2 `DELETE /api/v1/users/{userId}?confirm=true` integration, API Token scopes, CSRF `400`).
+- `home-bar-app:tests/reviews/reviews-ui.e2e.spec.ts` — `T22`–`T24` (Playwright `360×800` mobile Cocktail Review Form, XSS escaping, Promotion Mode notice, and Co-Host `/admin/moderation` dashboard + two-step Guest Removal UI).
 
 ## Test Matrix / Golden I/O
 
@@ -63,7 +74,7 @@ DATABASE_URL="$TEST_DATABASE_URL" npx playwright test tests/reviews/reviews-ui.s
 | `T8` | `BAR_GUEST_AUTH_UNLOCKED` submits `PUT /api/v1/cocktails/{C1}/reviews/me` with `{ rating: 4.5, comment: "  Bold\r\n\x07finish  " }`, then updates in place with `{ rating: 5.0, comment: "   " }`, then submits on an **un-Makeable** Cocktail `C_unmakeable`. | First `PUT` returns `201 Created` storing `"Bold\nfinish"` (`\r\n` → `\n`, `\x07` stripped, trimmed, NFC); second `PUT` returns `200 OK` preserving same `id` & `createdAt` with `comment: null`; un-Makeable Cocktail `PUT` returns `201 Created` cleanly (`aggregate` updated immediately). |
 | `T9` | `PUT .../reviews/me` validation matrix: `rating` = `0.5`, `3.3`, `5.5`, `"4.5"`; `comment` = `500` lines separated by `\r\n` totaling `1000` chars after `\r\n` → `\n` (valid) vs. `1001` Unicode code points (invalid); non-JSON `Content-Type: text/plain`; malformed JSON; nonexistent `cocktailId`. | Invalid ratings and `1001`-code-point comment return `422 VALIDATION_ERROR` (`details.fields`); `1000`-code-point `\r\n`-normalized comment returns `201 Created`; `text/plain` returns `415 UNSUPPORTED_MEDIA_TYPE`; malformed JSON returns `400 BAD_REQUEST`; unknown UUID returns `404 NOT_FOUND`. |
 | `T10` | **Retained-Hide Zero-Bypass Lifecycle (`REV-002 [B1]`):** `U1` posts Review (`Visible`) → Co-Host soft-hides (`Hidden`) → (1) `U1` edits via `PUT .../reviews/me` → (2) `U1` self-deletes via `DELETE .../reviews/me` → (3) `U1` resubmits fresh Review via `PUT .../reviews/me`. | After (1): `200 OK`, `visibility: "hidden"`, excluded from `GET .../reviews` `items`, `aggregate`, and `getEligibleHighRaterComments`; after (2): `200 OK`, `reviews` row deleted while `review_hides` tombstone persists (`DeletedWithRetainedHide`); after (3): `201 Created` with `visibility: "hidden"` immediately (`0` self-unhide bypasses). |
-| `T11` | Fire concurrent duplicate `PUT .../reviews/me` calls and simultaneous `PUT .../reviews/me` + Co-Host `POST /api/v1/reviews/{id}/hide` on same `(C1, U1)` via `Promise.all`. | Exactly `<= 1` `reviews` row exists; committed state strictly satisfies `reviews.visibility = 'hidden'` iff `review_hides` row exists (`0` visibility–tombstone drift or unhandled unique errors). |
+| `T11` | Fire concurrent duplicate `PUT .../reviews/me` calls and simultaneous `PUT .../reviews/me` + Co-Host `POST /api/v1/reviews/{id}/hide` on same `(C1, U1)` via `Promise.all`. | Exactly `<= 1` `reviews` row exists; committed state strictly satisfies `reviews.visibility = 'hidden'` iff `review_hides` row exists (`0` visibility–tombstone drift or unhandled unique errors). **FK race:** for a user with no Reviews or hides, delete the `user_profiles` row from a second connection after the upsert takes its locks and before its insert → `401 GOOGLE_AUTH_REQUIRED` (`reviews_author_user_id_fkey`), never `500`, nothing persisted. |
 | `T12` | **Hard Ban 3 (`ADR-002`):** Send `API_TOKEN` with `read`, `write`, and `admin` scopes to `GET /cocktails/{C1}/reviews`, `PUT .../reviews/me`, and `DELETE .../reviews/me`. | `GET` returns `200 OK` (`viewerReview: null`, `X-RateLimit-*` headers present) for all 3 scopes; `PUT` and `DELETE .../reviews/me` return **`403 API_TOKEN_ACTION_FORBIDDEN`** (`details: { reason: "review_authorship_requires_google_profile" }`) for **all 3 scopes including `admin`**. |
 | `T13` | Send valid `hb_guest_pass` + expired/revoked `hb_identity` to `GET .../reviews`, `PUT .../reviews/me`, and `DELETE .../reviews/me`; send expired/epoch-revoked `hb_guest_pass` + valid `hb_identity` (`BAR_GUEST_AUTH_LOCKED`) to `PUT .../reviews/me`. | Valid `hb_guest_pass` + stale `hb_identity`: `GET` returns `200 OK` (`viewerReview: null`) + `Set-Cookie: hb_identity=; Max-Age=0`; `PUT`/`DELETE .../reviews/me` return `401 GOOGLE_AUTH_REQUIRED` clearing `hb_identity` while preserving `hb_guest_pass`. Stale `hb_guest_pass` + valid `hb_identity`: returns `401 GUEST_PASS_EXPIRED` / `GUEST_PASS_REVOKED` preserving `hb_identity`. |
 | `T14` | Send cookie-authenticated `PUT`/`DELETE .../reviews/me` with mismatched `Origin: https://evil.example` and with missing `Origin` + `Referer`; send active sole `hb_display` and revoked sole `hb_display` to `GET .../reviews` & `PUT .../reviews/me`. | Both CSRF failures return **`400 BAD_REQUEST`** (`details: { reason: "csrf_origin_mismatch" }`, never `403 FORBIDDEN_SCOPE`); revoked `hb_display` returns `401 DISPLAY_SESSION_REVOKED` (clearing `hb_display`); active `hb_display` returns `403 FORBIDDEN_SCOPE` (preserving `hb_display`). |
@@ -77,6 +88,7 @@ DATABASE_URL="$TEST_DATABASE_URL" npx playwright test tests/reviews/reviews-ui.s
 | `T22` | Playwright at `360 × 800` viewport as anonymous `GUEST_PASS`: visit Cocktail detail page with `0` Reviews, then with `2` visible Reviews (one with `avatarUrl: null` and one whose `/api/v1/media/avatars/...` returns `404`). | Shows `"Be the first to rate!"` when `0` Reviews, then `4.3 ★ (2)` with escaped Review cards and accessible initials badges (`0` broken images, `0` requests to `googleusercontent.com`, `0` emails in DOM); shows `"Sign in with Google to rate & review"` link to `/auth/google/start?returnTo=/cocktails/{id}`; `scrollWidth <= 360`. |
 | `T23` | Playwright at `360 × 800` viewport as `BAR_GUEST_AUTH_UNLOCKED` on an **un-Makeable** Cocktail: verify visible Promotion Mode featuring notice (`>= 4.0` stars), test live `\r\n` `1000`-code-point counter, submit `4.5` stars + `<script>window.__xss=1</script>Crisp!`, reload page (verify prefill), update to `5.0`, and confirm self-delete. | Promotion Mode notice visible; `window.__xss === undefined` and `<script>` rendered as literal escaped text; reload prefills `4.5` + comment; update and self-delete update Aggregate Rating immediately; `scrollWidth <= 360` and all controls `>= 44px`. |
 | `T24` | Playwright at `360 × 800` viewport: (a) non-Co-Host navigates to `/admin/moderation`; (b) `COHOST_BROWSER` opens `/admin/moderation`, soft-hides a Review with reason, author self-deletes it, Co-Host switches to **Retained Hides** (`orphanedOnly=true`), clears retained hide, tests confirmed hard-delete, and executes the two-step **Remove Guest Data** flow (`Step 1` → `Step 2` purge for guest; `Step 1` only for Co-Host). | (a) Non-Co-Host blocked with zero moderation data rendered; (b) Soft-hide, Retained Hides `DeletedWithRetainedHide` inspection & clearance, hard-delete, and conditional Step-2 Guest Profile purge all complete cleanly with zero emails in DOM, `scrollWidth <= 360`, and `>= 44px` tap targets. |
+| `T25` | **Bulk purge concurrency (`DOM-005` Invariant 2):** `U1` has a retained hide on `C1` and a visible Review on `C2`. Repeatedly run `DELETE /api/v1/moderation/users/{U1}/reviews?confirm=true` concurrently with `PUT .../cocktails/{C1}/reviews/me`, `PUT .../cocktails/{C3}/reviews/me` (no prior pair), and `POST /reviews/{R_C2}/hide`, forcing both orderings with barriers | No deadlock or `500`. After every iteration each `hidden` Review has a `review_hides` row, and no hide exists for a pair that the purge removed unless it was created by an operation that started after the purge committed; in particular no `hidden` Review lacks a tombstone and no tombstone appears from a hide that lost the race (that hide returns `404`). |
 
 ## Non-Functional & Edge Checks
 
@@ -86,6 +98,6 @@ DATABASE_URL="$TEST_DATABASE_URL" npx playwright test tests/reviews/reviews-ui.s
 
 ## Pass Criteria
 
-- `DATABASE_URL="$TEST_DATABASE_URL" npx vitest run tests/reviews/` exits `0` with all 21 cases (`T1`–`T21`) passing, `0` failures, and `0` skipped assertions.
-- `DATABASE_URL="$TEST_DATABASE_URL" npx playwright test tests/reviews/reviews-ui.spec.ts` exits `0` with all 3 cases (`T22`–`T24`) passing at `360 × 800` viewport (`scrollWidth <= 360`), `0` console/page errors, and `0` XSS executions.
-- Zero email addresses, `hidden_by_api_token_id` values, or raw `googleusercontent.com` URLs appear in any API response, export projection, or rendered HTML/DOM across all 24 test cases.
+- With the environment above, `npm run test:integration -- tests/reviews/` exits `0` with all 22 cases (`T1`–`T21`, `T25`) passing, `0` failures, and `0` skipped assertions.
+- `npx playwright test tests/reviews/reviews-ui.e2e.spec.ts --project=mobile-360` exits `0` with all 3 cases (`T22`–`T24`) passing at `360 × 800` viewport (`scrollWidth <= 360`), `0` console/page errors, and `0` XSS executions.
+- Zero email addresses, `hidden_by_api_token_id` values, or raw `googleusercontent.com` URLs appear in any API response, export projection, or rendered HTML/DOM across all 25 test cases.

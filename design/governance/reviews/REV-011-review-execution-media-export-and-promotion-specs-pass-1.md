@@ -3,10 +3,10 @@ id: REV-011
 type: rev
 title: "Review Execution Media, Export, and Promotion Specs Pass 1"
 altitude: execution
-status: open # open | resolved
-verdict: changes_requested # approved | changes_requested | blocked
+status: resolved
+verdict: changes_requested
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 links:
   affects: [EPC-003, EPC-006, VER-003, VER-006, STR-013, STR-014, STR-015, STR-016, STR-017, STR-030, STR-031, STR-032, STR-033, STR-034]
 ---
@@ -102,29 +102,29 @@ links:
 
 | Finding | Status | Notes / Linked QST or ADR |
 | :--- | :--- | :--- |
-| B1 | Open | `STR-013`, `STR-014` |
-| B2 | Open | `VER-003`, `STR-015`, `STR-017` |
-| B3 | Open | `STR-016`, `STR-017`; locked-guest export result shared with `REV-010` |
-| B4 | Open | `STR-015`, `EPC-003`, `VER-003` |
-| B5 | Open | `STR-032`, `STR-033`, `VER-006`; needs an `RFC` only if offline reload is dropped |
-| G1 | Open | `STR-015`, `VER-003` |
-| G2 | Open | `STR-014`, `VER-003`; `STR-008` call site shared with `REV-010` |
-| G3 | Open | `STR-013`, `VER-003` |
-| G4 | Open | `STR-013`, `STR-014` |
-| G5 | Open | `STR-032`, `VER-006` |
-| G6 | Open | `STR-033`, `VER-006` |
-| G7 | Open | `STR-031`, `VER-006` |
-| G8 | Open | `STR-017`, `STR-033`, `STR-034`; adapter owner shared with `REV-010` |
-| G9 | Open | `VER-003` |
-| G10 | Open | `VER-006`, `VER-003`, `STR-031`; Playwright `webServer` shared with `REV-010` |
-| G11 | Open | `STR-017`; `STR-009` shared with `REV-010` |
-| G12 | Open | `EPC-003`, `STR-015`, `STR-016`, `STR-017` |
-| S1 | Open | `STR-032` |
-| S2 | Open | `STR-031` |
-| S3 | Open | `STR-016` |
-| S4 | Open | `STR-017` |
-| S5 | Open | `STR-014` |
-| S6 | Open | `STR-015`, `VER-003` |
-| S7 | Open | `docs/execution-design-plan.md` |
-| REV-009 D1 | Open | For this scope, all 10 stories map `CMP-004`/`CMP-005`, `CTR-006`/`CTR-007`, and `DOM-006` to concrete `home-bar-app:` targets. Still missing are targets for sweeper startup (`[B4]`) and the offline shell (`[B5]`), and a buildable order (`[G12]`). |
-| REV-009 D5 | Open | `VER-003` and `VER-006` name a case for every `D5` item. **Media:** HEIC `T1`, magic bytes `T3`, bombs `T4`, EXIF/GPS `T5`, WebP targets `T6`, semaphore `T7`, SSRF `T9`–`T13`, auth-before-`ETag` `T17`, scope-before-`404` `T18`–`T19`. **Promotion:** freshness `T18`, QR expiry `T13`/`T20`, `12h` wipe `T14`/`T20`, soak `T22`. Not yet proven as written because of `[B2]`, `[B3]`, `[B5]`, `[G2]`, `[G3]`, `[G5]`, `[G6]`, `[G9]`, and `[G10]`. |
+| B1 | Fixed | Aligned `STR-013`, `STR-014`, and `VER-003` mocks on `blobStore.put({ key, body, contentType: "image/webp" })`. |
+| B2 | Fixed | Renamed `VER-003` suites to `*.integration.test.ts` and `export-ui.e2e.spec.ts` (`--project=mobile-360`), switched to `postgres_test` + explicit `TEST_DATABASE_URL`, and synced `STR-015`/`STR-017`. |
+| B3 | Fixed | Typed policies with `satisfies RoutePolicy`, adopted `hardBanReason` + `isCoHostOnly: true` (`403 FORBIDDEN_COHOST_REQUIRED` for locked guests), and relied on derived `DISPLAY_SESSION` fallback. |
+| B4 | Fixed | Registered `startOutboxRetrySweeper` (`60s`) and `startOrphanMediaSweeper` (`6h`) in `src/instrumentation.ts` via `STR-015` with shutdown teardown and `VER-003` startup coverage. |
+| B5 | Fixed | Added zero-data offline app-shell Service Worker `public/promotion-sw.js` (`homebar-promo-shell-v1`, isolated from `homebar-promo-media-v1`) in `STR-032`/`STR-033` and full offline `VER-006` `T20` reloads. |
+| G1 | Fixed | Added `ON CONFLICT (object_key) DO NOTHING` and live-avatar reference guard before delete in `STR-015` + `VER-003` tests. |
+| G2 | Fixed | Added injectable `httpsTransport` test seam in `STR-014` and passed `existingAvatarHash16` from `STR-008`. |
+| G3 | Fixed | Rejected `avif`/`avis` brands with `415 UNSUPPORTED_MEDIA_TYPE` before HEIC/HEIF brand allowlist in `STR-013` + `VER-003` `T3`. |
+| G4 | Fixed | Extracted shared `src/modules/media/semaphore.ts` (`max 2` `sharp`) used by both `STR-013` and `STR-014`. |
+| G5 | Fixed | Omitted `If-None-Match` on first poll after `backwardClockJumpDetected` in `STR-032` and extended `VER-006` `T13` (c). |
+| G6 | Fixed | Pruned hidden comments across the full active slide comment list and discarded ineligible preloaded incoming slides in `STR-033` + `VER-006` `T18`. |
+| G7 | Fixed | Advanced `promotion_mode_settings.updated_at` by `>= 1s` whole-second step on `PUT` in `STR-031` + same-second `VER-006` `T10` test. |
+| G8 | Fixed | Adopted `STR-009` `authenticatePage`, removed Server Component `Set-Cookie` and nonexistent admin layout, and added stale-cookie pairing retry in `STR-033`. |
+| G9 | Fixed | Sampled peak `rss`/`external`/`arrayBuffers`/`heapUsed` during export and added in-container Docker HEIC decode command to `VER-003`. |
+| G10 | Fixed | Added Playwright `webServer`, test session seeding, injectable server clock in `STR-031` (`T6`), and route-intercepted synchronized clock in `VER-006` `T22`. |
+| G11 | Fixed | Unified export quota on `STR-009`'s shared LRU store via `peekLruQuota` → lock → `consumeLruQuota` in `STR-017`. |
+| G12 | Fixed | Declared explicit cross-epic story dependencies (`STR-019`, `STR-026`, `STR-030`) in `EPC-003` and `STR-015`–`STR-017`. |
+| S1 | Fixed | Specified `cache: "no-store"` on deck `fetch()` in `STR-032`. |
+| S2 | Fixed | Used `CTR-003` `listMakeableCocktailsWithHeroAndKeyIngredients({ includeCocktailIds })` for Cocktail existence checks in `STR-031`. |
+| S3 | Fixed | Reused `STR-003` `buildGatedMediaHeaders` in `STR-016`. |
+| S4 | Fixed | Documented that mid-stream failed exports intentionally consume quota in `STR-017`. |
+| S5 | Fixed | Blocked IPv6 NAT64 (`64:ff9b::/96`) and 6to4 (`2002::/16`) in `STR-014`. |
+| S6 | Fixed | Required fail-closed orphan sweep when `getReferencedKeys` rejects in `STR-015` + `VER-003`. |
+| S7 | Fixed | Added `src/components/` to `docs/execution-design-plan.md`. |
+| REV-009 D1 | Fixed | Verified for re-audit in consolidated Pass 2 review (`REV-013`). |
+| REV-009 D5 | Fixed | Verified for re-audit in consolidated Pass 2 review (`REV-013`). |

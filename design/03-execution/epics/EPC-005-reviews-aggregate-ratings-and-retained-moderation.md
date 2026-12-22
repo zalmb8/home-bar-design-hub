@@ -43,23 +43,22 @@ Deliver the complete, production-ready **Reviews** and **Moderated Review** vert
 
 **Upstream Prerequisites:**
 
-- `EPC-001` (`STR-001`–`STR-003`): Drizzle `pg.Pool` and `DbExecutor` (`src/db/index.ts`), schema barrel (`src/db/schema/index.ts`), shared `ADR-004` error/pagination/header/cookie helpers (`src/lib/http/*`), and OpenAPI 3.1 registry (`src/lib/openapi/registry.ts`).
-- `EPC-002` (`STR-006`, `STR-007`, `STR-009`, `STR-011`): `user_profiles` and `api_tokens` tables (`src/db/schema/access.ts`), `CTR-002` in-process projections (`getUserProfilePublic`, `getUserProfilesPublic`, `isAllowlistedCoHost` in `src/modules/access/projections.ts`), centralized `authenticateRequest(req, routePolicy)` (`src/modules/access/auth-middleware.ts`), and Step-2 `DELETE /api/v1/users/{userId}?confirm=true`.
+- `EPC-001` (`STR-001`–`STR-003`): Drizzle `pg.Pool` and `DbExecutor` (`src/db/index.ts`), schema barrel (`src/db/schema/index.ts`), shared `ADR-004` error/pagination/header/cookie helpers (`src/lib/http/*`), and OpenAPI 3.1 registry and manifest (`src/lib/openapi/{registry,manifest}.ts`).
+- `EPC-002` (`STR-006`, `STR-007`, `STR-009`, `STR-011`): `user_profiles` and `api_tokens` tables (`src/db/schema/access.ts`), `CTR-002` in-process projections (`getUserProfilePublic`, `getUserProfilesPublic`, `isAllowlistedCoHost` in `src/modules/access/projections.ts`), centralized `authenticateRequest(req, routePolicy)` (`src/modules/access/auth-middleware.ts`), `authenticatePage(policy)` (`src/modules/access/page-auth.ts`), and Step-2 `DELETE /api/v1/users/{userId}?confirm=true`.
 - `EPC-004` (`STR-018`, `STR-019`, `STR-023`): `cocktails` table (`src/db/schema/catalog.ts`), `CTR-003` `getCocktailSummary(cocktailId)` (`src/modules/catalog/projections.ts`), and base Cocktail detail page shell (`src/app/(catalog)/cocktails/[cocktailId]/page.tsx`).
 
 **Child Story & Verification Sequence:**
 
 1. **`STR-025`** — Define `reviews` and `review_hides` Drizzle schema (`home-bar-app:src/db/schema/reviews.ts`), PostgreSQL 16 migration, and `src/db/schema/index.ts` export with `ON DELETE RESTRICT` on `author_user_id`. *Must land first; all subsequent stories depend on these 2 tables.*
 2. **`STR-026`** — Implement all seven typed `CTR-005` in-process projections (`home-bar-app:src/modules/reviews/projections.ts`). *Depends on `STR-025` (and `CTR-002` `getUserProfilesPublic`); unblocks end-to-end integration with `EPC-002`, `EPC-003`, `EPC-004`, and `EPC-006`.*
-3. **`STR-027`** and **`STR-028`** *(may execute in parallel once `STR-026` is complete)*:
-   - **`STR-027`** — Implement `src/modules/reviews/review-service.ts` and Review read/upsert/self-delete routes (`GET /api/v1/cocktails/[cocktailId]/reviews`, `PUT`/`DELETE /api/v1/cocktails/[cocktailId]/reviews/me`) plus OpenAPI registration.
-   - **`STR-028`** — Implement `src/modules/reviews/moderation-service.ts` and all seven Co-Host/`admin` moderation, retained-hide inspection/clearance, hard-delete, and Step-1 guest bulk purge routes plus OpenAPI registration.
-4. **`STR-029`** — Build folded `360px`+ Cocktail Review Section/Form (integrated into `src/app/(catalog)/cocktails/[cocktailId]/page.tsx`) and Co-Host Moderation Dashboard (`src/app/(admin)/admin/moderation/page.tsx`). *Depends on `STR-026`, `STR-027`, `STR-028`, and `EPC-004` (`STR-023`) base detail page.*
-5. **`VER-005`** — Execute and pass the complete Vitest + PostgreSQL 16 + Playwright verification harness (`home-bar-app:tests/reviews/*`) covering every `DOM-005` invariant, `CTR-005` endpoint/projection, and `REV-009 [D4]` Reviews & Moderation requirement.
+3. **`STR-027`** — Implement `src/modules/reviews/review-service.ts` and Review read/upsert/self-delete routes plus OpenAPI registration. *Depends on `STR-003`, `STR-007`, `STR-009`, `STR-019`, `STR-025`, `STR-026`.*
+4. **`STR-028`** — Implement `src/modules/reviews/moderation-service.ts` and all seven moderation, retained-hide, hard-delete, and Step-1 guest bulk purge routes plus OpenAPI registration. *Runs after `STR-027`, whose lock and normalization helpers it imports.*
+5. **`STR-029`** — Build the folded `360px`+ Cocktail Review Section/Form (replacing `STR-023`'s `<CocktailReviewsSlot />`) and Co-Host Moderation Dashboard. *Depends on `STR-009`, `STR-023`, `STR-026`, `STR-027`, `STR-028`.*
+6. **`VER-005`** — Execute and pass the complete Vitest + PostgreSQL 16 + Playwright verification harness (`home-bar-app:tests/reviews/*`) covering every `DOM-005` invariant, `CTR-005` endpoint/projection, and `REV-009 [D4]` Reviews & Moderation requirement.
 
 ## Exit Criteria
 
 - [ ] All 5 child stories (`STR-025`, `STR-026`, `STR-027`, `STR-028`, `STR-029`) implemented in `home-bar-app` and marked `done`.
-- [ ] `VER-005` Vitest unit/PostgreSQL 16 integration suite (`tests/reviews/*.integration.test.ts`) and Playwright `360px` mobile UI suite (`tests/reviews/reviews-ui.spec.ts`) passing with `0` failures and `0` skipped assertions.
+- [ ] `VER-005` Vitest unit/PostgreSQL 16 integration suite (`tests/reviews/*.integration.test.ts`) and Playwright `360px` mobile UI suite (`tests/reviews/reviews-ui.e2e.spec.ts`, `--project=mobile-360`) passing with `0` failures and `0` skipped assertions.
 - [ ] `npm run typecheck`, `npm run lint`, and `npm run build` succeed cleanly in `home-bar-app`.
 - [ ] `GET /api/v1/openapi.json` publishes all ten `CTR-005` HTTP operations with exact `ADR-004` error envelopes, `admin`-scope annotations, and Hard Ban 3 documentation, and zero emails, raw Google avatar URLs, or `hidden_by_api_token_id` values leak through any response, projection, or UI render.

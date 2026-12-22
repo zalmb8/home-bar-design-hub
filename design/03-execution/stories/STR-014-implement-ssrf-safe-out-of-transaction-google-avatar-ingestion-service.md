@@ -37,18 +37,30 @@ Implement the SSRF-hardened, non-throwing, out-of-transaction Google reviewer av
 - Google OIDC PKCE token exchange and `picture` claim extraction (owned by `CMP-001` in `STR-008`).
 - Serving `/api/v1/media/avatars/{userId}/{avatarHash16}` over HTTP (owned by `STR-016`).
 
+## Story Dependencies
+
+`STR-003` (`src/lib/http/errors.ts`), `STR-004` (`MediaBlobStore`), `STR-013` (`src/modules/media/semaphore.ts`). `STR-008` imports `ingestGoogleAvatar`, so it follows this story; `STR-008` should pass the stored hash as `existingAvatarHash16` so the duplicate-write skip (`ADR-003` §3) runs in production.
+
 ## Target Files / Modules
 
-- `home-bar-app:src/modules/media/avatar-ingest.ts` — Exports `ingestGoogleAvatar`, `validateGoogleAvatarUrl`, `isBlockedIpAddress`, and `AvatarIngestOptions`.
+- `home-bar-app:src/modules/media/avatar-ingest.ts` — Exports `ingestGoogleAvatar`, `validateGoogleAvatarUrl`, `isBlockedIpAddress`, `AvatarIngestOptions`, and `HttpsTransport`.
 
 ## Implementation Details
 
 1. **Exported TypeScript Contract & Single-Writer Boundary (`CTR-007`, `DOM-001` Invariant 6):**
    ```ts
+   export type HttpsTransport = (
+     pinnedIp: string,     // address that already passed isBlockedIpAddress
+     servername: string,   // allowlisted hostname used for SNI and certificate checks
+     url: URL,
+     signal: AbortSignal,
+   ) => Promise<{ status: number; headers: Record<string, string | undefined>; body: Readable }>;
+
    export interface AvatarIngestOptions {
      blobStore?: MediaBlobStore;
      existingAvatarHash16?: string | null;
      dnsLookup?: (hostname: string) => Promise<Array<{ address: string; family: 4 | 6 }>>;
+     httpsTransport?: HttpsTransport;
      requestId?: string;
    }
 
@@ -76,8 +88,8 @@ Implement the SSRF-hardened, non-throwing, out-of-transaction Google reviewer av
    - Resolve `url.hostname` via `dns.lookup(url.hostname, { all: true })` (or injected `opts.dnsLookup`). Require `addresses.length >= 1`.
    - Reject the entire fetch if **any** resolved address fails `isBlockedIpAddress(address)` (defense against multi-record DNS rebinding):
      - **Blocked IPv4 CIDRs:** `0.0.0.0/8` (current network), `10.0.0.0/8` (RFC 1918), `100.64.0.0/10` (CGNAT), `127.0.0.0/8` (loopback), `169.254.0.0/16` (link-local / cloud metadata `169.254.169.254`), `172.16.0.0/12` (RFC 1918), `192.0.0.0/24` (IETF protocol), `192.0.2.0/24` / `198.51.100.0/24` / `203.0.113.0/24` (TEST-NET), `192.168.0.0/16` (RFC 1918), `198.18.0.0/15` (benchmarking), `224.0.0.0/4` (multicast), `240.0.0.0/4` (reserved/broadcast).
-     - **Blocked IPv6 CIDRs:** `::/128` (unspecified), `::1/128` (loopback), `::ffff:0:0/96` (IPv4-mapped IPv6 — extract embedded IPv4 and apply all IPv4 CIDR checks above), `fe80::/10` (link-local), `fc00::/7` (unique local), `ff00::/8` (multicast), `100::/64` (discard), `2001:db8::/32` (documentation).
-   - Connect directly to the validated resolved IP address using a custom `lookup` callback on Node `https.request` (or `undici` `Agent` `connect.lookup`) with `servername: url.hostname` so TLS certificate validation and SNI match the allowlisted Google hostname while eliminating TOCTOU DNS rebinding.
+     - **Blocked IPv6 CIDRs:** `::/128` (unspecified), `::1/128` (loopback), `::ffff:0:0/96` (IPv4-mapped IPv6 — extract embedded IPv4 and apply all IPv4 CIDR checks above), `fe80::/10` (link-local), `fc00::/7` (unique local), `ff00::/8` (multicast), `64:ff9b::/96` (NAT64) and `2002::/16` (6to4), both of which can embed private IPv4 addresses, `100::/64` (discard), `2001:db8::/32` (documentation).
+   - All network I/O goes through `opts.httpsTransport ?? defaultHttpsTransport`, called once per hop with `(pinnedIp, servername, url, signal)`. `defaultHttpsTransport` uses Node `https.request` with a custom `lookup` callback returning `pinnedIp` and `servername`, so TLS certificate validation and SNI match the allowlisted Google hostname while eliminating TOCTOU DNS rebinding; it never follows redirects and owns the `2s` connect timeout. Tests inject a fake transport (the SSRF guard blocks loopback fixture servers).
 
 4. **Redirect, Timeout & Streaming Size Limits (`ADR-003` §3):**
    - Disable automatic redirect following; manually handle at most **`1` redirect hop** (`301`, `302`, `303`, `307`, `308` with `Location` header):
@@ -89,17 +101,19 @@ Implement the SSRF-hardened, non-throwing, out-of-transaction Google reviewer av
 5. **Image Validation, `128 × 128` WebP Transform & Content-Addressed Deduplication:**
    - Verify magic bytes: accept JPEG (`FF D8 FF`), still PNG (`89 50 4E 47 0D 0A 1A 0A`, rejecting `acTL` APNG), and still WebP (`RIFF....WEBP`, rejecting animated WebP). Reject SVG, GIF, HTML, HEIC, or arbitrary payloads.
    - Read header metadata via `sharp(rawBuf, { limitInputPixels: 16_777_216, failOn: "error" }).metadata()`: require `width > 0`, `height > 0`, `width <= 4096`, `height <= 4096`, and `(pages ?? 1) === 1`.
+   - Run the header read and every transform inside `STR-013`'s shared `withSharpSlot` (`max 2`). If no slot frees within `3,000 ms`, log a warning and return `{ avatarHash16: null }`. Do not hold a slot across the network fetch or `blobStore.put`.
    - Transform upright into sRGB `128 × 128` square WebP with 100% metadata stripped (never call `.keepMetadata()`):
      - `.rotate().toColorspace("srgb").resize(128, 128, { fit: "cover", position: "centre" }).webp({ quality })`
      - Start at `quality = 80`; if output exceeds `25,600` bytes (`25 KB`), step down `[72, 65, 55]` until `<= 25,600` bytes.
    - Compute `avatarHash16 = crypto.createHash("sha256").update(webpBuffer).digest("hex").slice(0, 16)` (exact 16 lowercase hex characters matching `/^[0-9a-f]{16}$/`).
-   - **Deduplicated idempotent write:** If `opts?.existingAvatarHash16 === avatarHash16`, skip calling `blobStore.put` and return `{ avatarHash16 }`. Otherwise call `await blobStore.put(\`avatars/\${userId}/\${avatarHash16}.webp\`, webpBuffer, "image/webp")` and return `{ avatarHash16 }`.
+   - **Deduplicated idempotent write:** If `opts?.existingAvatarHash16 === avatarHash16`, skip calling `blobStore.put` and return `{ avatarHash16 }`. Otherwise call `await blobStore.put({ key: \`avatars/\${userId}/\${avatarHash16}.webp\`, body: webpBuffer, contentType: "image/webp" })` and return `{ avatarHash16 }`.
 
 6. **Non-Throwing Graceful Degradation:**
    - Wrap the full execution in `try / catch`. On any SSRF rejection, DNS error, timeout, `> 2 MB` body, non-200 response, invalid image, or `MediaBlobStore.put` failure, log a structured warning containing `requestId`, `userId`, and sanitized failure reason (never logging `verifiedEmail`, OAuth tokens, or query strings) and return `{ avatarHash16: null }`.
 
 ## Acceptance Criteria
 
+- [ ] Avatar `sharp` work shares the `max 2` semaphore with the photo pipeline and returns `{ avatarHash16: null }` on semaphore timeout; NAT64 `64:ff9b::/96` and 6to4 `2002::/16` addresses are blocked.
 - [ ] Valid `https://lh3.googleusercontent.com/...` JPEG/PNG/WebP avatar produces an exact `128 × 128` stripped sRGB WebP `<= 25 KB`, writes `avatars/{userId}/{avatarHash16}.webp` to `MediaBlobStore`, and returns `{ avatarHash16 }` matching `/^[0-9a-f]{16}$/`.
 - [ ] When `opts.existingAvatarHash16` matches the newly hashed WebP bytes, `MediaBlobStore.put` is skipped (zero duplicate writes) and `{ avatarHash16 }` is returned.
 - [ ] All SSRF vectors (non-HTTPS, non-443 port, userinfo, non-allowlisted host, IP literal, private/loopback/link-local/IPv4-mapped IPv6 DNS resolution, redirect to disallowed host, `> 1` redirect hop) fail closed with zero outbound private-network request and return `{ avatarHash16: null }` without throwing.

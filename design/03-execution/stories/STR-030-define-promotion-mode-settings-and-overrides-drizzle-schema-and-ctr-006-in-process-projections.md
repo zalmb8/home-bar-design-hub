@@ -36,11 +36,15 @@ Define the Drizzle ORM PostgreSQL 16 schema and versioned migration for `promoti
 - `cocktails` table definition in `src/db/schema/catalog.ts` (owned by `EPC-004` / `STR-018`; referenced via its `DOM-003` primary key `cocktails.id`).
 - `CMP-005` gated media streaming and portable `.tar.gz` export consumers (owned by `EPC-003` / `STR-016` and `STR-017`).
 
+## Story Dependencies
+
+`STR-002` (schema barrel, `DbExecutor`), `STR-003` (`formatUtcIso`), `STR-018` (`cocktails` table).
+
 ## Target Files / Modules
 
 - `home-bar-app:src/db/schema/promotion.ts` — Drizzle schema for `promotion_mode_settings` and `promotion_cocktail_overrides`, `CHECK` constraints, indexes, and canonical default constants.
 - `home-bar-app:src/db/schema/index.ts` — Re-export `* from "./promotion";` alongside the other domain schema modules.
-- `home-bar-app:drizzle/0005_promotion_mode_schema.sql` *(or next Drizzle Kit migration sequence)* — Versioned PostgreSQL 16 migration including idempotent `promotion_mode_settings` singleton seed.
+- `home-bar-app:drizzle/<next-sequence>_promotion_mode_schema.sql` — Versioned PostgreSQL 16 migration, using the next sequential filename Drizzle Kit assigns at merge time (never a hardcoded number), including the idempotent `promotion_mode_settings` singleton seed.
 - `home-bar-app:src/modules/promotion/projections.ts` — Typed `CTR-006` in-process exports consumed by `CMP-005` (`isCocktailExcludedFromPromotion`, `getExcludedCocktailIds`, `getPromotionExportProjection`) and `ensurePromotionModeSettings`.
 
 ## Implementation Details
@@ -65,7 +69,7 @@ Define the Drizzle ORM PostgreSQL 16 schema and versioned migration for `promoti
      - `pin_order`: `integer("pin_order")` *(nullable)* — `CHECK ((override_type = 'pinned' AND pin_order IS NOT NULL AND pin_order >= 0) OR (override_type = 'excluded' AND pin_order IS NULL))`
      - `updated_at`: `timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()`
      - Index `idx_promotion_overrides_type_order` on `(override_type, pin_order, cocktail_id)` to accelerate both `override_type = 'excluded'` lookups (`CMP-005` media gating) and deterministic `override_type ASC, pin_order ASC NULLS LAST, cocktail_id ASC` export/deck reads.
-2. **Versioned Migration & Idempotent Singleton Seed (`drizzle/0005_promotion_mode_schema.sql`):**
+2. **Versioned Migration & Idempotent Singleton Seed (`drizzle/<next-sequence>_promotion_mode_schema.sql`):**
    - Generate SQL via `npm run db:generate` and append the idempotent singleton seed statement inside the same migration so every freshly migrated PostgreSQL 16 database starts with the canonical `id = 1` row:
      ```sql
      INSERT INTO promotion_mode_settings (

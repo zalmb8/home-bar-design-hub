@@ -30,7 +30,7 @@ Implement `CMP-002` / `CTR-004`'s sole external HTTP and OpenAPI 3.1 Cocktail Ph
   - `home-bar-app:src/app/api/v1/cocktails/[cocktailId]/photos/route.ts` (`POST /api/v1/cocktails/{cocktailId}/photos`, `multipart/form-data`)
   - `home-bar-app:src/app/api/v1/cocktails/[cocktailId]/photos/[photoId]/route.ts` (`PATCH` and `DELETE /api/v1/cocktails/{cocktailId}/photos/{photoId}`)
   - `home-bar-app:src/app/api/v1/cocktails/[cocktailId]/photos/order/route.ts` (`PUT /api/v1/cocktails/{cocktailId}/photos/order`)
-- Sole OpenAPI 3.1 registration of all four `/api/v1/cocktails/{cocktailId}/photos*` routes in `home-bar-app:src/lib/openapi/registry.ts` (`REV-006 [B1]`, `REV-008 [B1]`).
+- Sole OpenAPI 3.1 registration of all four `/api/v1/cocktails/{cocktailId}/photos*` routes (`src/lib/openapi/registry.ts`), appended to `home-bar-app:src/lib/openapi/manifest.ts` (`REV-006 [B1]`, `REV-008 [B1]`).
 
 **Out of Scope:**
 
@@ -44,6 +44,7 @@ Implement `CMP-002` / `CTR-004`'s sole external HTTP and OpenAPI 3.1 Cocktail Ph
 - `home-bar-app:src/app/api/v1/cocktails/[cocktailId]/photos/route.ts` — `POST /api/v1/cocktails/{cocktailId}/photos` (`multipart/form-data`) + OpenAPI registration.
 - `home-bar-app:src/app/api/v1/cocktails/[cocktailId]/photos/[photoId]/route.ts` — `PATCH` & `DELETE /api/v1/cocktails/{cocktailId}/photos/{photoId}` + OpenAPI registration.
 - `home-bar-app:src/app/api/v1/cocktails/[cocktailId]/photos/order/route.ts` — `PUT /api/v1/cocktails/{cocktailId}/photos/order` + OpenAPI registration.
+- `home-bar-app:src/lib/openapi/manifest.ts` — Appends the four photo route registrations.
 
 ## Implementation Details
 
@@ -52,7 +53,8 @@ Implement `CMP-002` / `CTR-004`'s sole external HTTP and OpenAPI 3.1 Cocktail Ph
    - Rate-limit buckets (`STR-009`):
      - `POST .../photos`: `rateLimitBucket: "photo_upload"` (`10 uploads / min` keyed by `apiTokenId` or Co-Host `userProfileId`).
      - `PATCH`, `PUT .../order`, `DELETE`: `rateLimitBucket: "api_mutation"` (`30 req / min`, burst `10` per `apiTokenId`).
-   - Emit `buildApiJsonHeaders(requestId, auth.rateLimitHeaders)` on every `2xx` response (`X-RateLimit-*` on `API_TOKEN` calls).
+   - Declare each route policy with `satisfies RoutePolicy`. Emit `buildApiJsonHeaders(requestId, auth.rateLimitHeaders)` on every `2xx` response (`X-RateLimit-*` on `API_TOKEN` calls) and forward `auth.setCookieHeaders`.
+   - Every `422` uses `details.fields` entries shaped `{ field, code, message }`.
    - Malformed UUID path params (`cocktailId`, `photoId`) return `400 BAD_REQUEST`.
 
 2. **Upload Cocktail Photo (`POST /api/v1/cocktails/{cocktailId}/photos`, `201 Created`, `REV-009 [S1]`):**
@@ -61,12 +63,12 @@ Implement `CMP-002` / `CTR-004`'s sole external HTTP and OpenAPI 3.1 Cocktail Ph
      - `isHero` (optional form text `"true"` | `"false"`; any other non-empty string → `422 VALIDATION_ERROR`).
      - `displayOrder` (optional non-negative base-10 integer `>= 0`; invalid → `422 VALIDATION_ERROR`).
      - `altText` (optional string; trimmed, empty/whitespace → `null`; `> 200` chars → `422 VALIDATION_ERROR`).
-   - **Optional `Idempotency-Key` (`ADR-004`):** When `Idempotency-Key` is supplied, compute `requestSha256` from method + path + normalized metadata fields + SHA-256 of the uploaded `file` bytes (bounded by the `10 MB` cap) before invoking `sharp`: matching replay returns cached `201 Created` photo JSON with zero re-encoding; mismatched payload returns `409 IDEMPOTENCY_KEY_CONFLICT`.
+   - **Optional `Idempotency-Key` (`ADR-004`):** When `Idempotency-Key` is supplied, compute `requestFingerprint` (SHA-256 over normalized metadata fields plus the SHA-256 of the uploaded `file` bytes, bounded by the `10 MB` cap) before invoking `sharp`, and run `STR-009` `lookupIdempotencyKey({ actorKey, idempotencyKey, method, path, requestFingerprint })` as a short read-only pre-check: matching replay immediately returns cached `201 Created` photo JSON with zero `sharp`/R2 work; mismatched payload returns `409 IDEMPOTENCY_KEY_CONFLICT`. On a cache miss, execute Step 1 and Step 2 strictly outside any PostgreSQL transaction, then wrap Step 3's short DB commit transaction in `withIdempotencyKey` (if a concurrent duplicate won the race and returns `replayed: true`, invoke `rollbackUploadedPhotoKeys` on the newly uploaded redundant keys and return the winning cached `201` response).
    - **Step 1 — Pre-Check (Short Read, ZERO Row Locks Held):**
      - Verify `cocktails[cocktailId]` exists (`404 NOT_FOUND`) and `COUNT(cocktail_photos WHERE cocktail_id = $1) < 20` (`422 VALIDATION_ERROR` with `details.fields` `"Gallery limit of 20 photos reached"` if already `>= 20`).
    - **Step 2 — Out-of-Transaction Binary Pipeline (`CTR-007` `STR-013`, `REV-009 [S1]`):**
      - Allocate fresh UUIDv7 `photoId`.
-     - Invoke `const { variants } = await processAndUploadCocktailPhoto(cocktailId, photoId, fileStream)` **strictly outside any PostgreSQL transaction** so database connections and `FOR UPDATE` row locks are NEVER held across `sharp` transcoding or Cloudflare R2 network uploads.
+     - Invoke `const { variants } = await processAndUploadCocktailPhoto(cocktailId, photoId, fileStream)` **strictly outside any PostgreSQL transaction** so zero DB connections, transactions, or `FOR UPDATE` row locks are ever held across `sharp` transcoding or Cloudflare R2 network uploads.
      - Propagate pipeline errors directly (`413 PAYLOAD_TOO_LARGE`, `415 UNSUPPORTED_MEDIA_TYPE`, `422 VALIDATION_ERROR`, and `503 SERVICE_UNAVAILABLE` preserving `Retry-After: 5` when `CMP-005`'s `max 2` `sharp` semaphore saturates).
    - **Step 3 — Short Atomic Commit Transaction (`cocktails FOR UPDATE`) + R2 Rollback on Failure:**
      - Wrap the DB transaction in `try / catch`:
@@ -112,7 +114,7 @@ Implement `CMP-002` / `CTR-004`'s sole external HTTP and OpenAPI 3.1 Cocktail Ph
    - Immediately post-commit, invoke `triggerOutboxDrain()` (`STR-015`, non-blocking best-effort; transient R2 deletion failure never fails the `200 OK` response because `media_deletion_outbox` retries durably).
    - Return `200 OK` `{ deletedPhotoId: photoId, promotedHeroPhotoId, remainingPhotoCount }`.
 
-6. **Sole OpenAPI 3.1 Registration (`src/lib/openapi/registry.ts`):**
+6. **Sole OpenAPI 3.1 Registration (`src/lib/openapi/registry.ts` + `manifest.ts`):**
    - Register all four `/api/v1/cocktails/{cocktailId}/photos*` routes (including `multipart/form-data` schema for `POST`, strict `{ isHero?, altText? }` for `PATCH`, `{ photoIds }` for `PUT .../order`, and `deletedPhotoId`/`promotedHeroPhotoId`/`remainingPhotoCount` for `DELETE`, plus `413`/`415`/`422`/`429`/`503` with `Retry-After: 5`).
 
 ## Acceptance Criteria
@@ -140,4 +142,5 @@ Implement `CMP-002` / `CTR-004`'s sole external HTTP and OpenAPI 3.1 Cocktail Ph
 
 ## Verification
 
+- Story prerequisites: `STR-003`, `STR-009`, `STR-013`, `STR-015`, `STR-018`.
 - Verified by `VER-004` (`home-bar-app:tests/catalog/photo-gallery.integration.test.ts`, Cases `T22`–`T26`) executed via `npm run test:integration -- tests/catalog/photo-gallery.integration.test.ts` in `home-bar-app`.

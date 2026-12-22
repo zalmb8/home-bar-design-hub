@@ -26,7 +26,7 @@ Define the authoritative Drizzle ORM table schemas, PostgreSQL 16 migration DDL,
 **In Scope:**
 
 - Drizzle ORM table definitions and exported TypeScript domain constants/types in `home-bar-app:src/db/schema/catalog.ts` for all five tables: `canonical_ingredients`, `stocked_bottles`, `cocktails`, `recipe_items`, and `cocktail_photos`.
-- Versioned PostgreSQL 16 SQL migration (`home-bar-app:drizzle/0003_catalog_and_inventory.sql`) enabling `pg_trgm` (`CREATE EXTENSION IF NOT EXISTS pg_trgm`), creating all five tables, `CHECK` constraints, `UNIQUE (id, ingredient_id)` on `stocked_bottles`, composite FK `(pinned_bottle_id, ingredient_id) REFERENCES stocked_bottles(id, ingredient_id) ON DELETE RESTRICT` on `recipe_items`, partial unique index `UNIQUE (cocktail_id) WHERE is_hero = true` on `cocktail_photos`, `CONSTRAINT cocktail_photos_cocktail_display_order_uniq UNIQUE (cocktail_id, display_order) DEFERRABLE INITIALLY DEFERRED`, case-insensitive unique indexes, and `pg_trgm` / array GIN indexes.
+- Versioned PostgreSQL 16 SQL migration (`home-bar-app:drizzle/<next>_catalog_and_inventory.sql`, using Drizzle Kit's next sequential migration number at merge time) enabling `pg_trgm` (`CREATE EXTENSION IF NOT EXISTS pg_trgm`), creating all five tables, `CHECK` constraints, `UNIQUE (id, ingredient_id)` on `stocked_bottles`, composite FK `(pinned_bottle_id, ingredient_id) REFERENCES stocked_bottles(id, ingredient_id) ON DELETE RESTRICT` on `recipe_items`, partial unique index `UNIQUE (cocktail_id) WHERE is_hero = true` on `cocktail_photos`, `CONSTRAINT cocktail_photos_cocktail_display_order_uniq UNIQUE (cocktail_id, display_order) DEFERRABLE INITIALLY DEFERRED`, case-insensitive unique indexes, and `pg_trgm` / array GIN indexes.
 - Barrel re-export `export * from "./catalog";` in `home-bar-app:src/db/schema/index.ts`.
 
 **Out of Scope:**
@@ -39,7 +39,7 @@ Define the authoritative Drizzle ORM table schemas, PostgreSQL 16 migration DDL,
 
 - `home-bar-app:src/db/schema/catalog.ts` — Drizzle `pgTable` definitions for `canonical_ingredients`, `stocked_bottles`, `cocktails`, `recipe_items`, `cocktail_photos`, plus `INGREDIENT_CATEGORIES` and `UNMEASURED_UNITS` constants and inferred row types.
 - `home-bar-app:src/db/schema/index.ts` — Adds `export * from "./catalog";` into the shared Drizzle schema barrel.
-- `home-bar-app:drizzle/0003_catalog_and_inventory.sql` — Versioned Drizzle Kit SQL migration establishing `pg_trgm`, all 5 tables, composite FK, partial Hero unique index, deferred `display_order` unique constraint, and GIN indexes.
+- `home-bar-app:drizzle/<next>_catalog_and_inventory.sql` — Versioned Drizzle Kit SQL migration (next sequential number at merge time) establishing `pg_trgm`, all 5 tables, composite FK, partial Hero unique index, deferred `display_order` unique constraint, and GIN indexes.
 
 ## Implementation Details
 
@@ -115,12 +115,13 @@ Define the authoritative Drizzle ORM table schemas, PostgreSQL 16 migration DDL,
    - Constraints & Indexes:
      - **Composite Foreign Key (`conceptual-domain.md` Rule 2):**
        ```sql
-       CONSTRAINT recipe_items_pinned_bottle_ingredient_fk
+       CONSTRAINT recipe_items_pinned_bottle_fk
          FOREIGN KEY (pinned_bottle_id, ingredient_id)
          REFERENCES stocked_bottles (id, ingredient_id)
          ON DELETE RESTRICT
        ```
        *(PostgreSQL `MATCH SIMPLE` allows `pinned_bottle_id IS NULL` while strictly rejecting any non-null `pinned_bottle_id` whose `stocked_bottles.ingredient_id` does not equal `recipe_items.ingredient_id`, and blocks deleting any pinned bottle via `ON DELETE RESTRICT`.)*
+     - **Named Ingredient Foreign Key:** declare the `ingredient_id` FK explicitly as `recipe_items_ingredient_id_fkey` (via Drizzle `foreignKey({ name })`, not the generated default name). `STR-021` maps `23503` races by these two constraint names.
      - **Quantity & Unmeasured-Unit Check (`DOM-003`):**
        ```sql
        CONSTRAINT recipe_items_quantity_unit_chk CHECK (
@@ -169,13 +170,14 @@ Define the authoritative Drizzle ORM table schemas, PostgreSQL 16 migration DDL,
        `CREATE INDEX cocktail_photos_cocktail_order_tiebreak_idx ON cocktail_photos (cocktail_id, display_order ASC, created_at ASC, id ASC);`
 
 7. **Migration Idempotency & Drizzle Barrel:**
-   - Place `CREATE EXTENSION IF NOT EXISTS pg_trgm;` at the top of `drizzle/0003_catalog_and_inventory.sql` so fresh PostgreSQL 16 databases in CI and Railway Hobby apply cleanly via `npm run db:migrate`.
+   - Place `CREATE EXTENSION IF NOT EXISTS pg_trgm;` at the top of the generated migration so fresh PostgreSQL 16 databases in CI and Railway Hobby apply cleanly via `npm run db:migrate`.
+   - **Hand-written SQL:** review the generated file and add by hand what Drizzle Kit does not emit: the `pg_trgm` extension, the `DEFERRABLE INITIALLY DEFERRED` `UNIQUE` constraint, and the partial unique Hero index or `gin_trgm_ops` indexes wherever the generated SQL omits or alters them.
    - Export all five tables and Drizzle `relations(...)` definitions from `src/db/schema/catalog.ts` and re-export `* from "./catalog"` in `src/db/schema/index.ts`.
 
 ## Acceptance Criteria
 
-- [ ] `npm run db:migrate` applies `drizzle/0003_catalog_and_inventory.sql` cleanly on a fresh PostgreSQL 16 instance, enabling `pg_trgm` and creating all five tables, check constraints, FKs, and indexes with zero warnings or errors.
-- [ ] Inserting a `recipe_items` row whose `pinned_bottle_id` belongs to a different `canonical_ingredients.id` fails natively at PostgreSQL with SQLSTATE `23503` (`recipe_items_pinned_bottle_ingredient_fk`), while `pinned_bottle_id = NULL` succeeds.
+- [ ] `npm run db:migrate` applies the `<next>_catalog_and_inventory.sql` migration cleanly on a fresh PostgreSQL 16 instance, enabling `pg_trgm` and creating all five tables, check constraints, FKs, and indexes with zero warnings or errors.
+- [ ] Inserting a `recipe_items` row whose `pinned_bottle_id` belongs to a different `canonical_ingredients.id` fails natively at PostgreSQL with SQLSTATE `23503` (`recipe_items_pinned_bottle_fk`), while `pinned_bottle_id = NULL` succeeds.
 - [ ] Deleting a `canonical_ingredients` row referenced by a `recipe_items` or `stocked_bottles` row, or deleting a `stocked_bottles` row pinned by a `recipe_items` row, fails natively with SQLSTATE `23503` (`ON DELETE RESTRICT`).
 - [ ] Inserting a second `cocktail_photos` row with `is_hero = true` for the same `cocktail_id` fails with SQLSTATE `23505` (`cocktail_photos_one_hero_per_cocktail_uniq`), while multiple `is_hero = false` rows succeed.
 - [ ] Swapping `display_order` values (`0 ↔ 1`) or shifting `display_order = display_order + 1` across existing rows inside one transaction succeeds without transient `23505` errors under `DEFERRABLE INITIALLY DEFERRED`, while committing duplicate `(cocktail_id, display_order)` fails at `COMMIT` with SQLSTATE `23505`.
@@ -186,7 +188,7 @@ Define the authoritative Drizzle ORM table schemas, PostgreSQL 16 migration DDL,
 
 | Scenario | Expected Behavior / Status Code |
 | :--- | :--- |
-| `recipe_items` inserted with `pinned_bottle_id` belonging to Gin while `ingredient_id` is Vodka | Rejected by `recipe_items_pinned_bottle_ingredient_fk` with PostgreSQL SQLSTATE `23503`. |
+| `recipe_items` inserted with `pinned_bottle_id` belonging to Gin while `ingredient_id` is Vodka | Rejected by `recipe_items_pinned_bottle_fk` with PostgreSQL SQLSTATE `23503`. |
 | `recipe_items` inserted with `quantity: null, unit: "oz"` or `quantity: 0, unit: "oz"` | Rejected by `recipe_items_quantity_unit_chk` with PostgreSQL SQLSTATE `23514`. |
 | Two `cocktails` rows inserted with `"Negroni"` and `"  negroni "` | Second insert rejected by `cocktails_name_lower_uniq` with PostgreSQL SQLSTATE `23505`. |
 | Two `stocked_bottles` rows with `"House Reserve"` under two different `CanonicalIngredient` rows | Allowed; uniqueness is scoped to `(ingredient_id, LOWER(BTRIM(brand_name)))`. |
@@ -196,4 +198,5 @@ Define the authoritative Drizzle ORM table schemas, PostgreSQL 16 migration DDL,
 
 ## Verification
 
+- Story prerequisite: `STR-002`.
 - Verified by `VER-004` (`home-bar-app:tests/catalog/schema.integration.test.ts`, Cases `T1`–`T4`) executed via `npm run test:integration -- tests/catalog/schema.integration.test.ts` in `home-bar-app`.

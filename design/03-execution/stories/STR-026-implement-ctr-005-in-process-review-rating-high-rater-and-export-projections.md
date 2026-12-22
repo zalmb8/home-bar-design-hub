@@ -53,7 +53,7 @@ Implement all seven typed `CTR-005` in-process TypeScript read and export projec
    - `halfStarsToRating(ratingHalfStars: number): number`: returns `ratingHalfStars / 2` (exact IEEE-754 half-star decimal for all integers `2..10`: `1.0`, `1.5`, …, `5.0`).
    - `buildGatedAvatarUrl(userId: string, avatarHash16: string | null): string | null`: returns ``avatarHash16 ? `/api/v1/media/avatars/${userId}/${avatarHash16}` : null`` (`ADR-003`; NEVER raw `googleusercontent.com` URLs).
    - Format all timestamps strictly via `formatUtcIso(date)` (`YYYY-MM-DDTHH:MM:SSZ` from `src/lib/http/headers.ts`).
-   - Hydrate reviewer `displayName` and `avatarHash16` strictly via `CTR-002` `getUserProfilesPublic(authorUserIds)` (`src/modules/access/projections.ts`, falling back defensively to `{ displayName: "Bar Guest", avatarHash16: null }` only if a test double omits a row), guaranteeing zero SQL selection or exposure of `verified_email` (`NFR-001`).
+   - Hydrate reviewer `displayName` and `avatarHash16` strictly via `CTR-002` `getUserProfilesPublic(authorUserIds, txOrDb)`, passing the caller's executor so no second pool connection is taken (`src/modules/access/projections.ts`, falling back defensively to `{ displayName: "Bar Guest", avatarHash16: null }` only if a test double omits a row), guaranteeing zero SQL selection or exposure of `verified_email` (`NFR-001`).
 2. **`getAggregateRatings(cocktailIds: string[], txOrDb: DbExecutor = db): Promise<Map<string, AggregateRating>>` (`CMP-002`, `CMP-004`):**
    - Deduplicate `cocktailIds`. If empty, return `new Map()` without executing a query.
    - Initialize `result = new Map<string, AggregateRating>()` populating `{ averageRating: null, reviewCount: 0 }` for **every** requested `cocktailId` so unrated Cocktails always receive an explicit zero entry (`CTR-005`, `DOM-005` Invariant 7).
@@ -141,4 +141,5 @@ Implement all seven typed `CTR-005` in-process TypeScript read and export projec
 
 ## Verification
 
+- Story prerequisites: `STR-003`, `STR-007` (`getUserProfilesPublic`), `STR-025`.
 - Verified by `VER-005` cases `T3` (`getAggregateRatings` half-up rounding, hidden exclusion, Co-Host parity, unrated `{ null, 0 }`), `T4` (`listVisibleReviews` deterministic `id ASC` tie-breaker across sorts & `viewerReview` visibility isolation), `T5` (`getCocktailTotalReviewCount` & `getUserReviewAndHideCounts` inside transactions), `T6` (`getEligibleHighRaterComments` predicate, ordering, `createdAt`+`updatedAt`, and `getAvatarReviewVisibility`), and `T7` (`getReviewsExportProjection` preserving `hiddenByActorType` & `DeletedWithRetainedHide` with zero `hidden_by_api_token_id`/email leakage) in `home-bar-app:tests/reviews/projections.integration.test.ts`.

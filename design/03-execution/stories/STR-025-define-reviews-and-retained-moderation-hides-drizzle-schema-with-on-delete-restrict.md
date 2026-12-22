@@ -38,7 +38,7 @@ Define the Drizzle ORM PostgreSQL 16 schema, versioned Drizzle Kit SQL migration
 ## Target Files / Modules
 
 - `home-bar-app:src/db/schema/reviews.ts` — Drizzle PostgreSQL 16 schema for `reviews` and `review_hides`, exact constraints, indexes, and exported TypeScript types (`ReviewRow`, `NewReviewRow`, `ReviewHideRow`, `NewReviewHideRow`, `ReviewVisibility`, `ReviewHideActorType`).
-- `home-bar-app:drizzle/0004_reviews_and_moderation_schema.sql` *(or next Drizzle Kit migration sequence)* — Versioned SQL migration generated from `src/db/schema/reviews.ts`.
+- `home-bar-app:drizzle/<next>_reviews_and_moderation_schema.sql` — Versioned SQL migration generated from `src/db/schema/reviews.ts`, using Drizzle Kit's next sequential number at merge time (add hand-written SQL for any partial index Drizzle Kit omits).
 - `home-bar-app:src/db/schema/index.ts` — Re-export `export * from "./reviews";` inside the canonical 18-table Drizzle schema barrel.
 
 ## Implementation Details
@@ -85,6 +85,7 @@ Define the Drizzle ORM PostgreSQL 16 schema, versioned Drizzle Kit SQL migration
      - `chk_review_hides_reason_length`: ``check("chk_review_hides_reason_length", sql`${table.reason} IS NULL OR char_length(${table.reason}) BETWEEN 1 AND 250`)`` — enforces `<= 250` Unicode code points and rejects empty strings (`""`).
      - `idx_review_hides_author`: `index("idx_review_hides_author").on(table.authorUserId)` — accelerates Step-1 per-guest bulk cleanup, `getUserReviewAndHideCounts`, and `authorUserId` filtering.
      - `idx_review_hides_hidden_at`: `index("idx_review_hides_hidden_at").on(desc(table.hiddenAt), asc(table.id))` — accelerates deterministic paginated `GET /api/v1/moderation/hides` inspection.
+   - **Explicit FK constraint names** (declare with Drizzle `foreignKey({ name })`, not generated defaults): `reviews_cocktail_id_fkey`, `reviews_author_user_id_fkey`, `review_hides_cocktail_id_fkey`, `review_hides_author_user_id_fkey`, `review_hides_hidden_by_user_id_fkey`, `review_hides_hidden_by_api_token_id_fkey`. `STR-027` maps `23503` races by these names, and `STR-005`'s restore relies on the last one.
 4. **Schema Barrel Integration (`src/db/schema/index.ts`):**
    - Add `export * from "./reviews";` so `drizzle(pool, { schema })` in `src/db/index.ts` and `drizzle.config.ts` recognize `reviews` and `reviewHides` across all modules and migrations.
 
@@ -111,4 +112,5 @@ Define the Drizzle ORM PostgreSQL 16 schema, versioned Drizzle Kit SQL migration
 
 ## Verification
 
+- Story prerequisites: `STR-002`, `STR-006` (`userProfiles`, `apiTokens`), `STR-018` (`cocktails`).
 - Verified by `VER-005` cases `T1` (Drizzle migration, all `CHECK` & `UNIQUE` constraints, partial/moderation indexes, `1000`-code-point Unicode `char_length` check) and `T2` (`cocktail_id ON DELETE CASCADE`, `author_user_id ON DELETE RESTRICT` on both active Reviews and orphaned `review_hides` tombstones, and `hidden_by_user_id` / `hidden_by_api_token_id` `ON DELETE SET NULL`) in `home-bar-app:tests/reviews/schema-constraints.integration.test.ts`.

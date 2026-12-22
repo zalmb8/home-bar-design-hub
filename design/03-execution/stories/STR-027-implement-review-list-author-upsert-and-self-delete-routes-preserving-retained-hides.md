@@ -39,9 +39,10 @@ Implement the transactional author Review domain service (`home-bar-app:src/modu
 
 ## Target Files / Modules
 
-- `home-bar-app:src/modules/reviews/review-service.ts` — Shared `normalizePlainText`, `parseRatingToHalfStars`, transactional lock helper `lockReviewPair(tx, cocktailId, authorUserId)`, `upsertOwnReview`, and `deleteOwnReview`.
+- `home-bar-app:src/modules/reviews/review-service.ts` — Shared `normalizePlainText`, `parseRatingToHalfStars`, lock helpers `lockAuthorReviews(tx, authorUserId, mode)` and `lockReviewPair(tx, cocktailId, authorUserId)`, `upsertOwnReview`, and `deleteOwnReview`.
 - `home-bar-app:src/app/api/v1/cocktails/[cocktailId]/reviews/route.ts` — `GET /api/v1/cocktails/{cocktailId}/reviews` handler + OpenAPI registration.
 - `home-bar-app:src/app/api/v1/cocktails/[cocktailId]/reviews/me/route.ts` — `PUT` and `DELETE /api/v1/cocktails/{cocktailId}/reviews/me` handlers + OpenAPI registration.
+- `home-bar-app:src/lib/openapi/manifest.ts` — Appends the three Review route registrations.
 
 ## Implementation Details
 
@@ -53,11 +54,13 @@ Implement the transactional author Review domain service (`home-bar-app:src/modu
      4. Trim leading and trailing whitespace (`.trim()`).
      5. Apply Unicode NFC normalization (`.normalize("NFC")`).
      6. If empty (`normalized.length === 0`), return `null` (satisfying PostgreSQL `CHECK (comment IS NULL OR char_length(comment) BETWEEN 1 AND 1000)`).
-     7. Count Unicode code points via `Array.from(normalized).length` (NOT UTF-16 `.length`, matching PostgreSQL `char_length()`). If `> maxCodePoints` (`1000` for `comment`), throw ``validationError([{ path: fieldName, code: "too_big", message: `Must be at most ${maxCodePoints} characters.`, max: maxCodePoints }])`` (`422 VALIDATION_ERROR`).
+     7. Count Unicode code points via `Array.from(normalized).length` (NOT UTF-16 `.length`, matching PostgreSQL `char_length()`). If `> maxCodePoints` (`1000` for `comment`), throw ``validationError([{ field: fieldName, code: "too_big", message: `Must be at most ${maxCodePoints} characters.` }])`` (`422 VALIDATION_ERROR`). Every validation issue has the shape `{ field, code, message }`.
      8. Store strictly as plain text (zero HTML sanitization mutations that alter user text; XSS prevention is enforced via plain-text storage + React output escaping in `STR-029`).
    - **`parseRatingToHalfStars(rating: unknown): number`:**
      - Require `typeof rating === "number" && Number.isFinite(rating)` and compute `halfStars = rating * 2`.
-     - Require `Number.isInteger(halfStars) && halfStars >= 2 && halfStars <= 10`; otherwise throw `422 VALIDATION_ERROR` (`details.fields` on `path: "rating"`). Rejects `0.5`, `3.3`, `5.5`, `NaN`, strings, and `null`.
+     - Require `Number.isInteger(halfStars) && halfStars >= 2 && halfStars <= 10`; otherwise throw `422 VALIDATION_ERROR` (`details.fields` with `field: "rating"`). Rejects `0.5`, `3.3`, `5.5`, `NaN`, strings, and `null`.
+   - **Two-level advisory lock order (`DOM-005` Invariant 2):** every transaction that mutates `reviews` or `review_hides` takes the author lock **first**, then the pair lock, always in that order.
+     - **`lockAuthorReviews(tx: DbTransaction, authorUserId: string, mode: "shared" | "exclusive"): Promise<void>`** *(exported for `STR-028`)*: `SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 0))` (shared) or `pg_advisory_xact_lock(...)` (exclusive) with key `'author:' || authorUserId`. Single-pair mutations take it `shared`, so they do not block each other; `STR-028`'s `bulkRemoveUserReviews` takes it `exclusive`, so no upsert or hide for that author can interleave with a purge, including on pairs that do not exist yet.
    - **`lockReviewPair(tx: DbTransaction, cocktailId: string, authorUserId: string): Promise<void>`** *(exported for reuse by `STR-028`)*:
      - Executes `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))` with deterministic key `` `${cocktailId}:${authorUserId}` ``. Acquiring a transaction-scoped advisory lock serializes concurrent duplicate `PUT .../reviews/me`, `DELETE .../reviews/me`, `moderateHide`, `moderateUnhide`, `clearRetainedHide`, and `moderateHardDelete` on the same `(cocktail_id, author_user_id)` pair even when neither `reviews` nor `review_hides` row exists yet (`DOM-005` Invariant 2).
      - Wrap transactional mutations in a 1-retry helper for transient PostgreSQL serialization/deadlock errors (`SQLSTATE 40001` / `40P01`), mapping unrecovered transient DB errors to `503 SERVICE_UNAVAILABLE` (`retryable: true`).
@@ -71,7 +74,7 @@ Implement the transactional author Review domain service (`home-bar-app:src/modu
        isCheckIn: false,
        rateLimitBucket: "api_read",
        failureMode: "api_json",
-     } as const;
+     } satisfies RoutePolicy;
      ```
      - **Stale `hb_identity` + valid `hb_guest_pass` (`CTR-005`, `STR-009`):** `authenticateRequest` clears stale `hb_identity` (`Set-Cookie: hb_identity=; Max-Age=0`), resolves `principalType: "GUEST_PASS"` (`userProfileId: null`), and returns `200 OK` with `viewerReview: null` while forwarding all `auth.setCookieHeaders`.
      - **Active `DISPLAY_SESSION`:** rejected with `403 FORBIDDEN_SCOPE` strictly after `401 DISPLAY_SESSION_*` auth-before-scope check.
@@ -80,22 +83,22 @@ Implement the transactional author Review domain service (`home-bar-app:src/modu
      - Parse `limit` (`1..100`, default `50`) and `offset` (`>= 0`, default `0`) via `parsePaginationParams` (`STR-003`, strict `422`, never clamped).
      - Parse `sort` via `parseSortParam(searchParams, ["-updatedAt", "updatedAt", "-rating", "rating"], "-updatedAt")` (`422` on unknown key).
    - **Execution & Response (`200 OK`):**
-     - Verify Cocktail exists via `CTR-003` `getCocktailSummary(cocktailId)` (`src/modules/catalog/projections.ts`) — works identically on Makeable and un-Makeable Cocktails. If `null`, return `404 NOT_FOUND`.
+     - Verify Cocktail exists via `CTR-003` `getCocktailSummary(cocktailId)` (no transaction is open here; `src/modules/catalog/projections.ts`) — works identically on Makeable and un-Makeable Cocktails. If `null`, return `404 NOT_FOUND`.
      - Determine `viewerUserId = auth.principalType === "COHOST_BROWSER" || auth.principalType === "BAR_GUEST_AUTH_UNLOCKED" ? auth.userProfileId : null`.
      - Call `listVisibleReviews(cocktailId, { limit, offset, sort, viewerUserId })` (`STR-026`).
-     - Emit `200 OK` with `buildApiJsonHeaders(requestId, auth.rateLimit)` (`Cache-Control: no-store`, `Vary: Authorization, Cookie`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id`, plus `X-RateLimit-*` for `API_TOKEN` callers) and any `auth.setCookieHeaders`.
+     - Emit `200 OK` with `buildApiJsonHeaders(requestId, auth.rateLimitHeaders)` (`Cache-Control: no-store`, `Vary: Authorization, Cookie`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id`, plus `X-RateLimit-*` for `API_TOKEN` callers) and any `auth.setCookieHeaders`.
 3. **Route 2: `PUT /api/v1/cocktails/[cocktailId]/reviews/me` (`src/app/api/v1/cocktails/[cocktailId]/reviews/me/route.ts`):**
    - **Auth & Hard Ban 3 Policy (`authenticateRequest(req, policy)`):**
      ```ts
      const AUTHOR_REVIEW_MUTATION_POLICY = {
-       allowedPrincipals: ["COHOST_BROWSER", "BAR_GUEST_AUTH_UNLOCKED"],
-       apiTokenHardBanReason: "review_authorship_requires_google_profile",
-       requiresGoogleAuth: true,
+       allowedPrincipals: ["COHOST_BROWSER", "BAR_GUEST_AUTH_UNLOCKED", "GUEST_PASS"],
+       hardBanReason: "review_authorship_requires_google_profile",
        isPromotionRoute: false,
        isCheckIn: false,
        failureMode: "api_json",
-     } as const;
+     } satisfies RoutePolicy;
      ```
+     - `GUEST_PASS` is listed only so the handler can answer it precisely: immediately after `authenticateRequest`, if `auth.principalType === "GUEST_PASS"`, throw `401 GOOGLE_AUTH_REQUIRED` with `auth.setCookieHeaders` forwarded on the error response. No database work runs.
      - **Any `API_TOKEN` (`read`, `write`, or `admin`):** returns **`403 API_TOKEN_ACTION_FORBIDDEN`** with `details: { reason: "review_authorship_requires_google_profile" }` (`ADR-002` Hard Ban 3).
      - **Anonymous `GUEST_PASS` or valid `GUEST_PASS` + stale/expired/revoked `hb_identity`:** returns **`401 GOOGLE_AUTH_REQUIRED`** (clearing stale `hb_identity` while preserving `hb_guest_pass`).
      - **Expired/epoch-revoked `hb_guest_pass` (even with valid `hb_identity`):** returns `401 GUEST_PASS_EXPIRED` or `401 GUEST_PASS_REVOKED` (preserving `hb_identity`).
@@ -106,28 +109,28 @@ Implement the transactional author Review domain service (`home-bar-app:src/modu
      - Validate `rating` via `parseRatingToHalfStars(body.rating)` and optional `comment` (`string | null | undefined`, rejecting non-string/non-null types with `422`) via `normalizePlainText(body.comment, 1000, "comment")`.
    - **Transactional Upsert (`upsertOwnReview`):**
      - Inside `db.transaction(async (tx) => { ... })`:
-       1. `await lockReviewPair(tx, cocktailId, auth.userProfileId)`.
-       2. Check Cocktail existence (`getCocktailSummary(cocktailId)` — zero Makeable filter!). If missing → throw `404 NOT_FOUND`.
+       1. `await lockAuthorReviews(tx, auth.userProfileId, "shared")`, then `await lockReviewPair(tx, cocktailId, auth.userProfileId)`.
+       2. Check Cocktail existence (`getCocktailSummary(cocktailId, tx)` — zero Makeable filter!). If missing → throw `404 NOT_FOUND`.
        3. Query `review_hides` for `(cocktail_id = $cocktailId, author_user_id = $authorUserId)`:
           - `const visibility: "visible" | "hidden" = existingHide ? "hidden" : "visible"`.
        4. Query existing `reviews` row for `(cocktail_id, author_user_id)`:
           - If absent (**`NoReview -> Visible`** OR **`DeletedWithRetainedHide -> Hidden`**): insert new `reviews` row with `id: uuidv7()`, `ratingHalfStars`, `comment`, `visibility`, `createdAt: now`, `updatedAt: now`; `created = true`.
           - If present (**`Visible -> Visible`** OR **`Hidden -> Hidden`**): update `rating_half_stars`, `comment`, `visibility`, and `updated_at = now` in place (strictly preserving `id` and `created_at`); `created = false`.
-          - Catch PostgreSQL FK violation `23503` on `cocktail_id` (concurrent Cocktail hard-delete) and map cleanly to `404 NOT_FOUND`.
-       5. Recompute `aggregate` via `getAggregateRatings([cocktailId], tx)` and hydrate `author` via `getUserProfilePublic(auth.userProfileId)` (`CTR-002`).
+          - Map PostgreSQL FK violation `23503` by constraint name: `reviews_cocktail_id_fkey` (concurrent Cocktail hard-delete) → `404 NOT_FOUND`; `reviews_author_user_id_fkey` (concurrent Step-2 guest purge, `STR-011`) → `401 GOOGLE_AUTH_REQUIRED`. Never `500`.
+       5. Recompute `aggregate` via `getAggregateRatings([cocktailId], tx)` and hydrate `author` via `getUserProfilePublic(auth.userProfileId, tx)` (`CTR-002`; all lookups use `tx`, never a second pool connection).
      - Return **`201 Created`** when `created === true` or **`200 OK`** when `created === false` with exact `CTR-005` body `{ review: { id, cocktailId, author, rating, comment, visibility, createdAt, updatedAt }, aggregate }`, `buildApiJsonHeaders(requestId)`, and any `auth.setCookieHeaders`.
 4. **Route 3: `DELETE /api/v1/cocktails/[cocktailId]/reviews/me` (`src/app/api/v1/cocktails/[cocktailId]/reviews/me/route.ts`):**
    - Uses identical `AUTHOR_REVIEW_MUTATION_POLICY` (Hard Ban 3, `401 GOOGLE_AUTH_REQUIRED`, CSRF `400`).
    - Validates `cocktailId` path param UUID (`400 BAD_REQUEST` if malformed).
    - **Transactional Self-Delete (`deleteOwnReview`):**
      - Inside `db.transaction(async (tx) => { ... })`:
-       1. `await lockReviewPair(tx, cocktailId, auth.userProfileId)`.
-       2. Check Cocktail existence (`getCocktailSummary(cocktailId)` → `404 NOT_FOUND` if missing).
+       1. `await lockAuthorReviews(tx, auth.userProfileId, "shared")`, then `await lockReviewPair(tx, cocktailId, auth.userProfileId)`.
+       2. Check Cocktail existence (`getCocktailSummary(cocktailId, tx)` → `404 NOT_FOUND` if missing).
        3. Execute `DELETE FROM reviews WHERE cocktail_id = $cocktailId AND author_user_id = $authorUserId RETURNING id`. **NEVER** delete or mutate `review_hides` (`Visible -> NoReview`, **`Hidden -> DeletedWithRetainedHide`** per `DOM-005` Invariant 3 & `REV-002 [B1]`).
        4. If `0` rows deleted → throw `404 NOT_FOUND`.
        5. Recompute `aggregate` via `getAggregateRatings([cocktailId], tx)`.
      - Return `200 OK` with exact `CTR-005` body `{ deleted: true, cocktailId, aggregate }`, `buildApiJsonHeaders(requestId)`, and any `auth.setCookieHeaders`.
-5. **OpenAPI 3.1.0 Registration (`src/lib/openapi/registry.ts`):**
+5. **OpenAPI 3.1.0 Registration (`src/lib/openapi/registry.ts` + `manifest.ts`):**
    - Register `GET /api/v1/cocktails/{cocktailId}/reviews`, `PUT /api/v1/cocktails/{cocktailId}/reviews/me`, and `DELETE /api/v1/cocktails/{cocktailId}/reviews/me` with exact Zod request/response schemas, query parameters, `ADR-004` error codes, and explicit `API Token` Hard Ban 3 annotation on `/reviews/me`.
 
 ## Acceptance Criteria
@@ -146,13 +149,15 @@ Implement the transactional author Review domain service (`home-bar-app:src/modu
 | :--- | :--- |
 | `PUT .../reviews/me` receives `rating: 3.3`, `0.5`, `5.5`, or `"4.5"` | `422 VALIDATION_ERROR` with `details.fields` identifying `rating`; zero DB writes. |
 | `comment` contains `500` lines joined by `\r\n` totaling `1000` chars after `\r\n` → `\n` (which was `1499` chars with `\r\n`) | `\r\n` normalized to `\n` BEFORE length check → accepted (`201`/`200`) with `1000` code points stored. |
-| `comment` contains `1001` Unicode code points (after `\r\n` → `\n` and trimming) | `422 VALIDATION_ERROR` with `details.fields` (`path: "comment"`, `max: 1000`). |
+| `comment` contains `1001` Unicode code points (after `\r\n` → `\n` and trimming) | `422 VALIDATION_ERROR` with `details.fields` (`field: "comment"`). |
 | `PUT .../reviews/me` sent with `Content-Type: text/plain` or malformed JSON | `415 UNSUPPORTED_MEDIA_TYPE` (non-JSON `Content-Type`) or `400 BAD_REQUEST` (malformed JSON). |
 | Concurrent duplicate `PUT .../reviews/me` or simultaneous `PUT .../reviews/me` vs. Co-Host `POST .../hide` | `lockReviewPair` serializes transactions on `(cocktail_id, author_user_id)`, guaranteeing `<= 1` Review row and `0` visibility–tombstone drift. |
 | `DELETE .../reviews/me` called twice sequentially | First call returns `200 OK` `{ deleted: true, cocktailId, aggregate }`; second call returns `404 NOT_FOUND`. |
+| Author's `user_profiles` row purged (Step 2) while `PUT .../reviews/me` is in flight | `23503` on `reviews_author_user_id_fkey` → `401 GOOGLE_AUTH_REQUIRED`; nothing persisted. |
 | Target Cocktail hard-deleted concurrently during `PUT .../reviews/me` | Transaction detects missing Cocktail / FK `23503`, rolls back cleanly, and returns `404 NOT_FOUND`. |
 | `GET .../reviews` called with `?limit=101`, `?offset=-1`, or `?sort=dropTable` | Strict `422 VALIDATION_ERROR` via `parsePaginationParams` / `parseSortParam` (never clamped). |
 
 ## Verification
 
+- Story prerequisites: `STR-003`, `STR-007`, `STR-009`, `STR-019` (`getCocktailSummary`), `STR-025`, `STR-026`.
 - Verified by `VER-005` cases `T8`–`T14` in `home-bar-app:tests/reviews/review-routes.integration.test.ts` (1-per-user upsert `201`/`200`, `0.5`-star & `\r\n` `1000`-code-point normalization, un-Makeable Cocktail review, retained hide persistence across edit & self-delete/resubmit, concurrent upsert vs. hide locking, Hard Ban 3 for all `API_TOKEN` scopes, stale `hb_identity` + valid `hb_guest_pass` precedence, CSRF `400`, and `DISPLAY_SESSION` auth-before-scope).

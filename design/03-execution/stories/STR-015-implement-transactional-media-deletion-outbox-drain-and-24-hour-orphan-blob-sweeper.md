@@ -28,7 +28,7 @@ Implement the durable transactional `media_deletion_outbox` enqueue/drain helper
 - `enqueueMediaDeletions(tx, objectKeys[])` inserting deduplicated, prefix-validated `cocktails/` and `avatars/` object keys into `media_deletion_outbox` inside the caller's ACID PostgreSQL transaction (`CMP-001` and `CMP-002`).
 - `drainMediaDeletionOutbox(opts?)` executing idempotent `MediaBlobStore.delete` for due outbox rows outside DB locks, deleting confirmed rows on success, and incrementing `attempts` with bounded exponential backoff (`30s` base, `1h` cap) and sanitized `last_error` on failure.
 - `triggerOutboxDrain()` non-blocking post-commit fire-and-forget trigger with in-process single-flight coalescing so concurrent commits never pile up redundant drain loops or emit unhandled promise rejections.
-- `startOutboxRetrySweeper(opts?)` lightweight in-process chained-`setTimeout` retry loop (`60s` interval, `.unref()`'d for clean shutdown) requiring zero external queues or cron brokers (`NFR-004`).
+- `startOutboxRetrySweeper(opts?)` (`60s` interval) and `startOrphanMediaSweeper(opts?)` (`6h` interval, `24h` grace) lightweight in-process chained-`setTimeout` loops (`.unref()`'d, stopped on `SIGTERM`/`SIGINT`) requiring zero external queues or cron brokers (`NFR-004`), both registered at startup in `src/instrumentation.ts`.
 - `reconcileOrphanMediaBlobs(opts?)` defense-in-depth bucket reconciliation comparing `MediaBlobStore.listPrefix("cocktails/")` and `MediaBlobStore.listPrefix("avatars/")` against authoritative referenced keys (sourced via `CTR-002` and `CTR-003` projections) and reclaiming unreferenced objects strictly older than the `24-hour` (`86,400,000 ms`) grace window.
 
 **Out of Scope:**
@@ -37,9 +37,14 @@ Implement the durable transactional `media_deletion_outbox` enqueue/drain helper
 - Calling `enqueueMediaDeletions` during Cocktail Photo/Cocktail deletion (owned by `CMP-002` in `EPC-004`) or avatar refresh/UserProfile purge (owned by `CMP-001` in `EPC-002`).
 - Partial-upload rollback prior to DB commit (owned by `STR-013`).
 
+## Story Dependencies
+
+`STR-002` (`src/db/index.ts`, `src/instrumentation.ts`, `registerStartupHook`), `STR-004` (`media_deletion_outbox`, `MediaBlobStore`), `STR-006` (`user_profiles` schema), `STR-007` (`CTR-002` `getUserProfilesForExport`), `STR-019` (`CTR-003` `getCatalogExportProjection`, so `STR-018` too). `STR-008`, `STR-021`, and `STR-022` import `enqueueMediaDeletions`, so they follow this story.
+
 ## Target Files / Modules
 
-- `home-bar-app:src/modules/media/outbox.ts` — Exports `enqueueMediaDeletions`, `drainMediaDeletionOutbox`, `triggerOutboxDrain`, `startOutboxRetrySweeper`, `reconcileOrphanMediaBlobs`, `computeNextRetryAt`, and `OutboxDrainResult` / `OrphanSweepResult`.
+- `home-bar-app:src/modules/media/outbox.ts` — Exports `enqueueMediaDeletions`, `drainMediaDeletionOutbox`, `triggerOutboxDrain`, `startOutboxRetrySweeper`, `startOrphanMediaSweeper`, `reconcileOrphanMediaBlobs`, `computeNextRetryAt`, and `OutboxDrainResult` / `OrphanSweepResult`.
+- `home-bar-app:src/instrumentation.ts` — Register both sweepers with `STR-002`'s `registerStartupHook` and their stop functions as `SIGTERM`/`SIGINT` shutdown hooks.
 
 ## Implementation Details
 
@@ -79,6 +84,13 @@ Implement the durable transactional `media_deletion_outbox` enqueue/drain helper
      db?: DbExecutor;
    }): () => void;
 
+   export function startOrphanMediaSweeper(opts?: {
+     intervalMs?: number;      // default 21_600_000 (6h)
+     graceWindowMs?: number;   // default 86_400_000 (24h)
+     blobStore?: MediaBlobStore;
+     getReferencedKeys?: () => Promise<Set<string>>;
+   }): () => void;
+
    export async function reconcileOrphanMediaBlobs(opts?: {
      graceWindowMs?: number;
      now?: Date;
@@ -92,7 +104,7 @@ Implement the durable transactional `media_deletion_outbox` enqueue/drain helper
    - Normalize `objectKeys`: trim, drop empty strings, deduplicate via `Set<string>`.
    - Validate every key strictly begins with `"cocktails/"` or `"avatars/"` and contains no `".."` path traversal segment; throw an internal `Error` if a caller passes a malformed key so accidental prefix/root deletions are impossible.
    - If the deduplicated list is empty, return immediately without executing SQL.
-   - Insert all keys in a single batched `INSERT INTO media_deletion_outbox (id, object_key, created_at, attempts, last_error, next_retry_at)` statement inside the caller's `tx` (`id`: UUIDv7, `attempts: 0`, `last_error: null`, `created_at: now`, `next_retry_at: now`). If the caller's transaction rolls back, the outbox rows roll back atomically.
+   - Insert all keys in a single batched `INSERT INTO media_deletion_outbox (id, object_key, created_at, attempts, last_error, next_retry_at)` statement inside the caller's `tx` (`id`: UUIDv7, `attempts: 0`, `last_error: null`, `created_at: now`, `next_retry_at: now`). The statement ends with `ON CONFLICT (object_key) DO NOTHING` (`STR-004`), so re-enqueueing a key that is still pending never raises `23505` or aborts the caller's transaction. If the caller's transaction rolls back, the outbox rows roll back atomically.
 
 3. **Out-of-Transaction Drain & Exponential Backoff (`drainMediaDeletionOutbox`):**
    - Query due rows in a short read (never holding a DB transaction open across R2 `delete` network calls):
@@ -105,6 +117,12 @@ Implement the durable transactional `media_deletion_outbox` enqueue/drain helper
      ```
      (`batchSize` defaults to `50`).
    - For each row sequentially (or bounded concurrency `<= 4`):
+     - **Live avatar guard (`avatars/{userId}/{hash}.webp` keys only).** Avatar keys are content-addressed, so a picture changed A → B → A makes a pending key live again. Handle each avatar row in its own short transaction, the one exception to "no transaction across a delete", with the delete aborted after `5s`:
+       1. `SELECT avatar_hash16 FROM user_profiles WHERE id = $userId FOR SHARE` first (a read-only lock that blocks `STR-008`'s `FOR UPDATE` commit until this row is finished).
+       2. If `avatar_hash16` equals the key's hash, **do not delete the blob**; remove the outbox row and count it as neither `deleted` nor `failed`.
+       3. Else, if `blobStore.listPrefix("avatars/{userId}/")` shows this key with `lastModified` less than `10 minutes` old, a sign-in may have just re-uploaded it and not yet committed: keep the blob and set `next_retry_at = now + 10 minutes`.
+       4. Else delete the blob, then the row, and commit.
+       A `put` landing between step 3 and the delete is a sub-second window this story cannot close, because `STR-008` uploads before its transaction.
      - Call `await blobStore.delete(row.objectKey)` (S3/R2 `DeleteObject` is idempotent; `NoSuchKey`/`ENOENT` resolves cleanly as success).
      - **On success:** Execute `DELETE FROM media_deletion_outbox WHERE id = $row.id` and increment `deleted`.
      - **On failure:** Compute bounded exponential backoff via `computeNextRetryAt(attempts, now)`:
@@ -123,12 +141,15 @@ Implement the durable transactional `media_deletion_outbox` enqueue/drain helper
      - Otherwise set `drainInFlight = true` and schedule an asynchronous drain pass (`queueMicrotask` / `setImmediate`). When a pass finishes, if `rerunRequested` is `true` (or `result.processed === batchSize` and `result.deleted > 0`), reset `rerunRequested = false` and run one follow-up pass; otherwise clear `drainInFlight = false`.
      - Catch and log all unexpected errors internally so `triggerOutboxDrain()` never produces an unhandled promise rejection.
    - `startOutboxRetrySweeper({ intervalMs = 60_000 })` schedules a chained `setTimeout` calling `drainMediaDeletionOutbox()`, calls `.unref()` on the timer handle so Node tests and graceful container shutdowns exit cleanly, and returns a `stop()` disposer that cancels the active timer.
+   - `startOrphanMediaSweeper({ intervalMs = 21_600_000 })` chains `reconcileOrphanMediaBlobs()` the same way: first pass `60s` after startup (so frequent redeploys cannot starve it), then every `6h`. It catches and logs every error.
+   - In `src/instrumentation.ts`, call `registerStartupHook("startOutboxRetrySweeper", ...)` and `registerStartupHook("startOrphanMediaSweeper", ...)`, and register each `stop()` as a shutdown hook.
 
 5. **`24-Hour`-Grace Bucket Orphan Reconciliation Sweeper (`reconcileOrphanMediaBlobs`):**
    - Default `graceWindowMs = 86_400_000` (`24 hours` per `ADR-003` §5.3).
    - Default `getReferencedKeys` respects `CMP-005`'s strict component boundary (zero direct queries to sibling tables) by calling allowlisted in-process projections:
      - `CTR-003` `getCatalogExportProjection()` → for every `photo` in `cocktailPhotos`, adds `cocktails/${photo.cocktailId}/${photo.id}/thumb.webp`, `detail.webp`, and `display.webp`.
      - `CTR-002` `getUserProfilesForExport()` → for every `profile` in `userProfiles` where `profile.avatarHash16 !== null`, adds `avatars/${profile.id}/${profile.avatarHash16}.webp`.
+   - **Fail closed:** resolve `getReferencedKeys()` completely before listing or deleting anything. If it rejects, the sweep rejects and deletes nothing.
    - Iterate `blobStore.listPrefix("cocktails/")` and `blobStore.listPrefix("avatars/")`:
      - Increment `scanned`.
      - **Grace window check FIRST:** If `now.getTime() - entry.lastModified.getTime() < graceWindowMs`, increment `skippedGraceWindow` and continue (preventing deletion of in-flight photo uploads or sign-in avatar writes).
@@ -137,6 +158,9 @@ Implement the durable transactional `media_deletion_outbox` enqueue/drain helper
 
 ## Acceptance Criteria
 
+- [ ] Startup registers both sweepers (`60s` retry, `6h` orphan) and shutdown stops both timers.
+- [ ] Enqueueing an already-pending key succeeds without error, and a reverted avatar (A → B → A) is never deleted while `user_profiles.avatar_hash16` references it.
+- [ ] A rejected `getReferencedKeys` deletes zero blobs.
 - [ ] `enqueueMediaDeletions(tx, keys)` inserts deduplicated rows atomically inside `tx`; rolling back `tx` leaves `0` outbox rows, while committing `tx` persists all keys with `attempts = 0` and `next_retry_at <= now`.
 - [ ] `triggerOutboxDrain()` and `drainMediaDeletionOutbox()` delete blobs via `MediaBlobStore.delete` and remove confirmed outbox rows; already-absent blobs (`NoSuchKey`/`ENOENT`) succeed idempotently and clear their outbox rows.
 - [ ] Transient `MediaBlobStore.delete` failures retain the outbox row, increment `attempts`, persist sanitized `last_error`, and advance `next_retry_at` using `30s * 2^attempts` capped at `3600s`; subsequent sweeper runs retry once `next_retry_at <= now` and clear the row upon recovery.
@@ -158,4 +182,4 @@ Implement the durable transactional `media_deletion_outbox` enqueue/drain helper
 
 ## Verification
 
-- Verified by `VER-003` (`home-bar-app:tests/media/outbox-and-orphan-sweeper.test.ts`, Cases `T14`–`T16`) executed via `npm run test:integration -- tests/media/outbox-and-orphan-sweeper.test.ts` in `home-bar-app`.
+- Verified by `VER-003` (`home-bar-app:tests/media/outbox-and-orphan-sweeper.integration.test.ts`, Cases `T14`–`T16` and `T27`–`T29`) executed via `DATABASE_URL="$TEST_DATABASE_URL" npm run test:integration -- tests/media/outbox-and-orphan-sweeper.integration.test.ts` in `home-bar-app` (full test env vars in `VER-003`).

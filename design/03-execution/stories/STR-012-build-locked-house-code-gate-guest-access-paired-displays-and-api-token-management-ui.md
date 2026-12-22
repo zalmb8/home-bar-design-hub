@@ -18,15 +18,16 @@ links:
 # STR-012: Build Locked House Code Gate, Guest Access, Paired Displays, and API Token Management UI
 
 ## Goal
-Build the four folded, `360px`+ mobile-first React Server Component + interactive client UI surfaces owned by `CMP-001`—the zero-data locked House Code Gate (`/gate`), Guest Access Administration (`/admin/access`), Paired Displays & Pairing Code Approval (`/admin/displays` and `/admin/displays/pair`), and Co-Host-only API Token Management (`/admin/tokens`)—with zero horizontal overflow and zero PII or secret leakage.
+Build the four folded, `360px`+ mobile-first React Server Component + interactive client UI surfaces owned by `CMP-001`—the zero-data locked House Code Gate (`/gate`), Guest Access Administration (`/admin/access`), Paired Displays & Pairing Code Approval (`/admin/displays` and `/admin/displays/pair`), and Co-Host-only API Token Management (`/admin/tokens`)—with zero horizontal overflow and zero PII or secret leakage, plus the shared `AppHeader` with Co-Host logout. Prerequisites: `STR-008`, `STR-009`, `STR-010`, `STR-011`.
 
 ## Scope
 **In Scope:**
 
-- Locked House Code Gate page (`home-bar-app:src/app/(gate)/gate/page.tsx`) rendering zero Cocktail, Cocktail Photo, or Review data, with manual House Code unlock form, non-revealing error & `429 Retry-After` feedback, expired-link / auth-error notices, locked-Google-guest (`BAR_GUEST_AUTH_LOCKED`) status + Sign Out button, and secondary Co-Host Google Sign-In action.
+- Locked House Code Gate page (`home-bar-app:src/app/(gate)/gate/page.tsx`) rendering zero Cocktail, Cocktail Photo, or Review data, with manual House Code unlock form, paired-display unpair notice, non-revealing error & `429 Retry-After` feedback, expired-link / auth-error notices, locked-Google-guest (`BAR_GUEST_AUTH_LOCKED`) status + Sign Out button, and secondary Co-Host Google Sign-In action.
 - Guest Access Admin page (`home-bar-app:src/app/(admin)/admin/access/page.tsx`) restricted to `COHOST_BROWSER`, providing on-demand House Code reveal/copy, House Code rotation with explicit confirmation dialog (`confirmEpochRotation: true`), and Invite Link TTL builder (`[1h, 7d]`, default `24h`) with copyable link output.
 - Paired Displays Admin page (`home-bar-app:src/app/(admin)/admin/displays/page.tsx`) and QR deep-link handler (`home-bar-app:src/app/(admin)/admin/displays/pair/page.tsx` handling `CTR-002`'s `/admin/displays/pair?code=K7M2-P9QX`) restricted to `COHOST_BROWSER`, providing Pairing Code approval with optional device label, paginated paired displays list (`label`, `status`, `lastCheckInAt`, `pairedByLabel`), individual revoke, revoke-all confirmation, local browser unpair control when `hb_display` is present, and Full Household Lockdown guidance.
 - API Token Management page (`home-bar-app:src/app/(admin)/admin/tokens/page.tsx`) restricted to `COHOST_BROWSER`, providing token creation (`label`, `scope`, presets `7d`/`30d`/`90d` default/`180d`/`365d` + custom `[1h, 365d]`), show-once secret copy modal with clear warning, paginated audit list (`maskedToken`, `scope`, `status`, `createdByDisplayName` + non-sensitive `"Former Co-Host"` badge when `creatorIsFormerCoHost === true`, `expiresAt`, `lastUsedAt`), individual revoke, and revoke-all confirmation.
+- `home-bar-app:src/components/shell/AppHeader.tsx`: shared navigation bar with the Co-Host logout action and the client draft-cleanup registry.
 - Co-located client components under `home-bar-app:src/components/access/` for interactive forms, confirmation dialogs, and show-once secret modal.
 
 **Out of Scope:**
@@ -41,21 +42,25 @@ Build the four folded, `360px`+ mobile-first React Server Component + interactiv
 - `home-bar-app:src/app/(admin)/admin/displays/page.tsx` — Co-Host Paired Displays & Pairing Code approval UI.
 - `home-bar-app:src/app/(admin)/admin/displays/pair/page.tsx` — Lightweight Co-Host QR deep-link entry (`/admin/displays/pair?code=XXXX-XXXX`) forwarding authenticated Co-Hosts to `/admin/displays?code=...` (or preserving `returnTo` through `/auth/google/start`).
 - `home-bar-app:src/app/(admin)/admin/tokens/page.tsx` — Co-Host-only API Token creation, show-once copy modal, audit table with `"Former Co-Host"` badge, and individual/revoke-all UI.
+- `home-bar-app:src/components/shell/AppHeader.tsx` — navigation, Co-Host logout, draft-cleanup registry.
+- `home-bar-app:tests/support/sessions.ts` — test-only seeding of Co-Host, Guest, and paired-display sessions for Playwright.
 - `home-bar-app:src/components/access/` — Selective client interactive forms/modals (`GateUnlockForm.tsx`, `GuestAccessManager.tsx`, `DisplaysManager.tsx`, `ApiTokensManager.tsx`).
 
 ## Implementation Details
 1. **Mobile-First `360px`+ & Privacy Baseline (`NFR-001`, `NFR-002`, `ADR-001`):**
    - Style all views with Tailwind CSS responsive layouts targeting `360px` minimum viewport width (`>= 44px` touch targets, stacked card layouts on mobile transitioning to clean tables on `md:`+ viewports, `break-all` / horizontal-overflow-free code & URL copy boxes, **`document.documentElement.scrollWidth <= 360`** at `360px` width).
-   - Server Components verify auth via `authenticateRequest` before rendering:
-     - `/gate`: accessible to `ANONYMOUS` and `BAR_GUEST_AUTH_LOCKED`. If already `COHOST_BROWSER`, `GUEST_PASS`, or `BAR_GUEST_AUTH_UNLOCKED`, redirect `303` to `/`. **NEVER** query or serialize Cocktails, Cocktail Photos, Reviews, `accessEpoch`, or emails into the `/gate` HTML or RSC payload (`NFR-001`).
-     - `/admin/access`, `/admin/displays`, `/admin/tokens`: require `COHOST_BROWSER` (`failureMode: "html_gate_redirect"` for unauthenticated callers, or `403` / redirect to `/` with non-admin notice for unlocked Bar Guests). Never render `verifiedEmail`.
-     - `/admin/displays/pair`: if unauthenticated, redirect to `/auth/google/start?returnTo=/admin/displays/pair?code=<sanitizedCode>`; if `COHOST_BROWSER`, redirect to `/admin/displays?code=<sanitizedCode>` so scanning a TV pairing QR lands directly in the pre-filled approval form (`CTR-002`).
+   - Server Components call `authenticatePage(policy)` (`STR-009`; `page-auth.ts`), never `authenticateRequest`, with policies written `satisfies RoutePolicy` and `isPromotionRoute: false`. They never emit `Set-Cookie`.
+     - `/gate`: `allowedPrincipals: ["ANONYMOUS", "GUEST_PASS", "BAR_GUEST_AUTH_LOCKED", "BAR_GUEST_AUTH_UNLOCKED", "COHOST_BROWSER"]`, `failureMode: "api_json"` (so `/gate` never redirects to itself). `ANONYMOUS` and `BAR_GUEST_AUTH_LOCKED` see the gate; the other three are redirected to `/`. **NEVER** query or serialize Cocktails, Cocktail Photos, Reviews, `accessEpoch`, or emails into the `/gate` HTML or RSC payload (`NFR-001`).
+     - `/gate` for a browser holding only `hb_display`: an active display yields `ok: false` with `FORBIDDEN_SCOPE`; render the zero-data notice "This browser is a paired display." with a "Return to Promotion" link (`/promotion`) and an "Unpair This Browser" button (`POST /api/v1/promotion/displays/local-unpair`). A `DISPLAY_SESSION_*` code renders the normal gate.
+     - `/admin/access`, `/admin/displays`, `/admin/tokens`: `allowedPrincipals: ["COHOST_BROWSER"]`, `isCoHostOnly: true`, `failureMode: "html_gate_redirect"`. A `FORBIDDEN_COHOST_REQUIRED` or `COHOST_SESSION_EXPIRED` result redirects to `/` with zero admin data. Never render `verifiedEmail`.
+     - `/admin/displays/pair`: same principals with `failureMode: "api_json"`; on a `401`, redirect to `` `/auth/google/start?returnTo=${encodeURIComponent(`/admin/displays/pair?code=${code}`)}` `` (the nested `returnTo` must be encoded); for a Co-Host, redirect to `/admin/displays?code=${encodeURIComponent(code)}`, so scanning a TV pairing QR lands in the pre-filled approval form (`CTR-002`).
+   - **`AppHeader` (`src/components/shell/AppHeader.tsx`):** a client component rendered by each Co-Host page (the three admin pages here; later admin stories render the same component). Its "Sign out" action posts `{}` to `POST /api/v1/auth/logout`, runs every registered draft cleanup, removes all `sessionStorage` keys prefixed `hb_draft:` (so drafts clear even when the owning module is not loaded), and navigates to `/gate`. It exports `registerDraftCleanup(fn: () => void): () => void` (returns an unregister function); `STR-024` registers `clearAllCatalogDrafts`.
 2. **Locked House Code Gate (`src/app/(gate)/gate/page.tsx` + `GateUnlockForm.tsx`):**
    - Renders minimal household branding ("Home Bar — Private Access"), House Code text input (`autoCapitalize="characters"`, `autoComplete="off"`, `spellCheck={false}`), and primary `"Unlock"` submit button posting JSON `{ houseCode }` to `POST /api/v1/auth/house-code`.
    - On `200 OK`: navigate to `/` (`router.replace("/")`).
    - On `401 HOUSE_CODE_INVALID`: show non-revealing error `"Incorrect House Code. Please try again."`.
    - On `429 RATE_LIMITED`: disable submit button and display countdown using `error.details.retryAfterSeconds` (`Retry-After`).
-   - Surface non-blocking query notices for `?error=entry_invalid` (`"That link or QR code has expired or is no longer valid. Enter the House Code or ask a host for a fresh invite."`) and `?authError=cancelled | expired | unavailable`.
+   - Surface non-blocking query notices for `?error=entry_invalid` (`"That link or QR code has expired or is no longer valid. Enter the House Code or ask a host for a fresh invite."`) and `?authError=cancelled | expired | failed | unavailable` (`failed`: "Sign-in failed. Please try again.").
    - If caller is `BAR_GUEST_AUTH_LOCKED` (signed in with Google as non-allowlisted guest without active `hb_guest_pass`): display non-sensitive notice `"Signed in as <displayName> (initials badge — no gated avatar fetch). Enter the House Code to browse or review."` alongside a `"Sign out"` button (`POST /api/v1/auth/logout`).
    - Secondary section below divider: `"Household Co-Host?"` with `"Sign in with Google"` link to `/auth/google/start?returnTo=/`.
 3. **Guest Access Admin (`src/app/(admin)/admin/access/page.tsx` + `GuestAccessManager.tsx`):**
@@ -78,6 +83,8 @@ Build the four folded, `360px`+ mobile-first React Server Component + interactiv
 - [ ] Scanning `/admin/displays/pair?code=K7M2-P9QX` routes an authenticated Co-Host directly to `/admin/displays` with `K7M2-P9QX` pre-filled (and preserves `returnTo` through Google OIDC if unauthenticated).
 - [ ] `/admin/tokens` defaults new token expiry to `90d`, offers presets `7d`/`30d`/`90d`/`180d`/`365d` + custom `[1h, 365d]`, shows the raw `hb_tok_*` secret strictly once in a copyable modal and clears it on close, and renders the `"Former Co-Host"` badge when `creatorIsFormerCoHost === true` with zero email exposure.
 - [ ] Non-Co-Host browsers navigating to `/admin/access`, `/admin/displays`, or `/admin/tokens` are blocked server-side and receive zero admin data.
+- [ ] `/gate` handles `authError=failed`, renders for `BAR_GUEST_AUTH_LOCKED` without a redirect loop, and shows the unpair notice to a sole active paired display.
+- [ ] `AppHeader` sign-out revokes the session, clears every `hb_draft:*` key, and lands on `/gate`.
 
 ## Edge Cases & Error Handling
 | Scenario | Expected Behavior / Status Code |
@@ -85,7 +92,7 @@ Build the four folded, `360px`+ mobile-first React Server Component + interactiv
 | Guest submits House Code while rate-limited (`429 RATE_LIMITED`) | Form stays disabled for `retryAfterSeconds` and displays a clear non-blocking wait timer; zero unhandled JS errors. |
 | Co-Host clicks `"Rotate House Code"` with whitespace-only custom input | Client validates and disables or surfaces `422 VALIDATION_ERROR` inline (`"Leave blank to auto-generate, or enter 6–64 characters"`). |
 | Clipboard API (`navigator.clipboard.writeText`) unavailable or denied in mobile browser | Falls back to selectable read-only `<input>` / `<textarea>` with `"Select & copy"` hint so House Codes, Invite Links, and show-once API Tokens remain copyable. |
-| Co-Host session expires mid-interaction on `/admin/*` (`401 COHOST_SESSION_EXPIRED`) | Surfaces `"Session expired — please sign in again"` banner with direct link to `/auth/google/start?returnTo=<currentPath>`. |
+| Co-Host session expires mid-interaction on `/admin/*` (`401 COHOST_SESSION_EXPIRED`) | Surfaces `"Session expired — please sign in again"` banner with direct link to `/auth/google/start?returnTo=${encodeURIComponent(currentPath)}`. |
 | `GET /api/v1/tokens` or `GET /api/v1/promotion/displays` returns `0` items | Renders clean empty-state card with direct call-to-action ("Create API Token" / "Approve a Pairing Code"). |
 
 ## Verification

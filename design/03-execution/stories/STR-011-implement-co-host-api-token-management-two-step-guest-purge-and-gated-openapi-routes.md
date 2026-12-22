@@ -18,15 +18,15 @@ links:
 # STR-011: Implement Co-Host API Token Management, Two-Step Guest Purge, and Gated OpenAPI Routes
 
 ## Goal
-Implement `COHOST_BROWSER`-only API Token CRUD and revocation (`/api/v1/tokens*`), Step-2 explicit two-step guest `UserProfile` purge (`DELETE /api/v1/users/{userId}?confirm=true` with row locking, `CTR-005` Review/hide count verification, and `CMP-005` avatar outbox cleanup), and the gated OpenAPI 3.1.0 discovery route (`GET /api/v1/openapi.json`).
+Implement `COHOST_BROWSER`-only API Token CRUD and revocation (`/api/v1/tokens*`), Step-2 explicit two-step guest `UserProfile` purge (`DELETE /api/v1/users/{userId}?confirm=true` with row locking, `CTR-005` Review/hide count verification, and `CMP-005` avatar outbox cleanup), and the gated OpenAPI 3.1.0 discovery route (`GET /api/v1/openapi.json`). Prerequisites: `STR-007`, `STR-009`, `STR-015` (`enqueueMediaDeletions`, `triggerOutboxDrain`), `STR-026` (`getUserReviewAndHideCounts`).
 
 ## Scope
 **In Scope:**
 
-- API Token creation, paginated audit listing (with dynamic `creatorIsFormerCoHost` computation omitting `verifiedEmail`), individual revocation, and in-app revoke-all logic in `home-bar-app:src/modules/access/services.ts`.
-- Step-2 guest `UserProfile` purge logic in `home-bar-app:src/modules/access/services.ts` invoking `CTR-005` `getUserReviewAndHideCounts(tx, userId)` (`src/modules/reviews/projections.ts`) and `CMP-005` `enqueueMediaDeletions(tx, ...)` / `triggerOutboxDrain()` (`src/modules/media/outbox.ts`).
+- API Token creation, paginated audit listing (with dynamic `creatorIsFormerCoHost` computation omitting `verifiedEmail`), individual revocation, and in-app revoke-all logic in `home-bar-app:src/modules/access/token-purge-service.ts`.
+- Step-2 guest `UserProfile` purge logic in `home-bar-app:src/modules/access/token-purge-service.ts` invoking `CTR-005` `getUserReviewAndHideCounts(tx, userId)` (`src/modules/reviews/projections.ts`) and `CMP-005` `enqueueMediaDeletions(tx, ...)` / `triggerOutboxDrain()` (`src/modules/media/outbox.ts`).
 - Next.js Route Handlers: `src/app/api/v1/tokens/route.ts` (`POST`, `GET`, `DELETE`), `src/app/api/v1/tokens/[id]/route.ts` (`DELETE`), `src/app/api/v1/users/[userId]/route.ts` (`DELETE`), and `src/app/api/v1/openapi.json/route.ts` (`GET`).
-- Registering all API Token, Guest Purge, and OpenAPI schemas in `src/lib/openapi/registry.ts` with `BearerAuth` security scheme and explicit hard-ban annotations.
+- Registering all API Token, Guest Purge, and OpenAPI schemas in `src/lib/openapi/manifest.ts` with `BearerAuth` security scheme and explicit hard-ban annotations.
 
 **Out of Scope:**
 
@@ -36,7 +36,8 @@ Implement `COHOST_BROWSER`-only API Token CRUD and revocation (`/api/v1/tokens*`
 - Co-Host API Token Management UI (owned by `STR-012`).
 
 ## Target Files / Modules
-- `home-bar-app:src/modules/access/services.ts` — Extends `STR-010`'s service module with `createApiToken`, `listApiTokens`, `revokeApiToken`, `revokeAllApiTokens`, and `purgeGuestUserProfile`.
+- `home-bar-app:src/modules/access/token-purge-service.ts` — `createApiToken`, `listApiTokens`, `revokeApiToken`, `revokeAllApiTokens`, and `purgeGuestUserProfile`. This story does not edit `STR-010`'s `access-service.ts`.
+- `home-bar-app:src/lib/openapi/manifest.ts` — appends this story's route registrations.
 - `home-bar-app:src/app/api/v1/tokens/route.ts` — `POST`, `GET`, and `DELETE /api/v1/tokens` (`COHOST_BROWSER` ONLY).
 - `home-bar-app:src/app/api/v1/tokens/[id]/route.ts` — `DELETE /api/v1/tokens/{id}` (`COHOST_BROWSER` ONLY).
 - `home-bar-app:src/app/api/v1/users/[userId]/route.ts` — `DELETE /api/v1/users/{userId}?confirm=true` (`COHOST_BROWSER` or `API_TOKEN (admin)`).
@@ -44,7 +45,7 @@ Implement `COHOST_BROWSER`-only API Token CRUD and revocation (`/api/v1/tokens*`
 
 ## Implementation Details
 1. **API Token Management (`POST`/`GET`/`DELETE /api/v1/tokens` & `DELETE /api/v1/tokens/[id]`, `CTR-002`, `DOM-002`, `REV-004 [D1]`, `[D2]`, `[D5]`):**
-   - **Hard Ban 1 Authorization Policy:** `allowedPrincipals: ["COHOST_BROWSER"]`, `apiTokenHardBanReason: "API_TOKEN_MANAGEMENT_REQUIRES_COHOST_BROWSER"`. Any `API_TOKEN` (including `admin`) returns **`403 API_TOKEN_ACTION_FORBIDDEN`**; non-Co-Host browser returns `403 FORBIDDEN_COHOST_REQUIRED` (or `401 COHOST_SESSION_EXPIRED`); active sole `DISPLAY_SESSION` returns `403 FORBIDDEN_SCOPE`.
+   - **Hard Ban 1 Authorization Policy:** `allowedPrincipals: ["COHOST_BROWSER"]`, `hardBanReason: "API_TOKEN_MANAGEMENT_REQUIRES_COHOST_BROWSER"`, `isCoHostOnly: true`, `isPromotionRoute: false`, `failureMode: "api_json"`, written `satisfies RoutePolicy`. Any `API_TOKEN` (including `admin`) returns **`403 API_TOKEN_ACTION_FORBIDDEN`**; non-Co-Host browser returns `403 FORBIDDEN_COHOST_REQUIRED` (or `401 COHOST_SESSION_EXPIRED`); active sole `DISPLAY_SESSION` returns `403 FORBIDDEN_SCOPE`.
    - **`POST /api/v1/tokens` (`201 Created`, ZERO `Idempotency-Key` Caching):**
      - Do **not** invoke `idempotency.ts` so raw secrets are never cached in `idempotency_keys` (`CTR-002`).
      - Request Zod schema:
@@ -53,13 +54,13 @@ Implement `COHOST_BROWSER`-only API Token CRUD and revocation (`/api/v1/tokens*`
        - `ttlSeconds`: optional integer in `[3600, 31536000]` (`[1h, 365d]`, default `7776000` = `90d` when both `ttlSeconds` and `expiresAt` are omitted).
        - `expiresAt`: optional ISO-8601 UTC string within `[now + 3600s, now + 31536000s]`.
        - Passing **both** `ttlSeconds` and `expiresAt`, or values outside `[1h, 365d]`, MUST return **`422 VALIDATION_ERROR`** with structured `details.fields` (never clamped).
-     - Generates `{ rawToken, tokenPrefix, maskedToken, tokenHash }` via `STR-007`, inserts `api_tokens` capturing `deploymentGen: env.API_TOKEN_GENERATION`, `createdByUserId: auth.userProfileId`, `createdByDisplayName: auth.displayName`, `lastUsedAt: null`, `revokedAt: null`, `revokedReason: null`.
+     - Generates `{ rawToken, tokenPrefix, maskedToken, tokenHash }` via `STR-007`, inserts `api_tokens` capturing `deploymentGen: getEnv().API_TOKEN_GENERATION`, `createdByUserId: auth.userProfileId`, `createdByDisplayName: auth.displayName`, `lastUsedAt: null`, `revokedAt: null`, `revokedReason: null`.
      - Returns `201 Created` with raw `token` **once** plus `{ id, label, token, tokenPrefix, maskedToken, scope, status: "active", createdAt, expiresAt, lastUsedAt: null, createdByDisplayName, creatorIsFormerCoHost: false }`. Never log `rawToken`.
    - **`GET /api/v1/tokens` (`200 OK`):**
      - Strict pagination (`limit` `1..100` default `50`, `offset` `>= 0` default `0` → `422` outside bounds) and `status` filter (`active | expired | revoked | all`, default `active`).
      - Left-joins `user_profiles` on `api_tokens.created_by_user_id = user_profiles.id` selecting `user_profiles.verified_email` **strictly server-side** (never serialized!) to compute:
-       - `creatorIsFormerCoHost = row.createdByUserId === null || row.creatorVerifiedEmail === null || !env.COHOST_ALLOWLIST.has(row.creatorVerifiedEmail)`.
-       - Derived `status`: `"revoked"` if `revokedAt !== null || deploymentGen !== env.API_TOKEN_GENERATION`; else `"expired"` if `now >= expiresAt`; else `"active"`.
+       - `creatorIsFormerCoHost = row.createdByUserId === null || row.creatorVerifiedEmail === null || !getEnv().COHOST_ALLOWLIST.has(row.creatorVerifiedEmail)`.
+       - Derived `status`: `"revoked"` if `revokedAt !== null || deploymentGen !== getEnv().API_TOKEN_GENERATION`; else `"expired"` if `now >= expiresAt`; else `"active"`.
      - Deterministic default sort: `created_at DESC, id DESC`.
      - Returns `ADR-004` `{ items, pagination }` with `maskedToken: "hb_tok_" + tokenPrefix + "…"` (never returning `tokenHash`, `rawToken`, or `verifiedEmail`).
    - **`DELETE /api/v1/tokens/[id]` (`200 OK`, idempotent):**
@@ -73,7 +74,7 @@ Implement `COHOST_BROWSER`-only API Token CRUD and revocation (`/api/v1/tokens*`
    - Require query parameter `confirm === "true"`; if absent or any other value, return **`409 CONFIRMATION_REQUIRED`** (`details: { requiredField: "confirm", impact: "permanently_purges_guest_profile_sessions_and_avatar" }`).
    - Execute inside a single ACID PostgreSQL transaction (`db.transaction(async (tx) => { ... })`):
      1. Lock target profile row: `SELECT id, verified_email, avatar_hash16 FROM user_profiles WHERE id = $userId FOR UPDATE`. If zero rows → throw `404 NOT_FOUND`.
-     2. Evaluate `isActiveCoHost = row.verifiedEmail !== null && env.COHOST_ALLOWLIST.has(row.verifiedEmail)`.
+     2. Evaluate `isActiveCoHost = row.verifiedEmail !== null && getEnv().COHOST_ALLOWLIST.has(row.verifiedEmail)`.
      3. Invoke `const { remainingReviews, retainedHides } = await getUserReviewAndHideCounts(tx, userId)` (`CTR-005` / `src/modules/reviews/projections.ts`).
      4. If `isActiveCoHost || remainingReviews > 0 || retainedHides > 0`, rollback and return **`409 REFERENCE_CONFLICT`** with `details: { isActiveCoHost, remainingReviews, retainedHides }` (never revealing `verifiedEmail`).
      5. Delete all `user_sessions` where `user_profile_id = $userId` (capturing `sessionsRevoked` count).
@@ -88,7 +89,7 @@ Implement `COHOST_BROWSER`-only API Token CRUD and revocation (`/api/v1/tokens*`
      - Active sole `DISPLAY_SESSION` → `403 FORBIDDEN_SCOPE` (after auth-before-scope check).
      - `COHOST_BROWSER` or `API_TOKEN (read | write | admin)` → `200 OK`.
    - Emits `Content-Type: application/json; charset=utf-8`, **`Cache-Control: private, no-cache`**, `Vary: Authorization, Cookie`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id` (plus `X-RateLimit-*` for `API_TOKEN` callers).
-   - Generates OpenAPI `3.1.0` JSON via `src/lib/openapi/registry.ts` containing strictly static schemas, `BearerAuth` security scheme, scope requirements, error taxonomy, and API Token hard-ban annotations — **zero** live household data, emails, House Codes, or secrets.
+   - Generates OpenAPI `3.1.0` JSON with `buildOpenApiDocument()` imported from `src/lib/openapi/manifest.ts` (so no route depends on another having been loaded), containing strictly static schemas, `BearerAuth` security scheme, scope requirements, error taxonomy, and API Token hard-ban annotations — **zero** live household data, emails, House Codes, or secrets.
 
 ## Acceptance Criteria
 - [ ] `POST`, `GET`, and `DELETE /api/v1/tokens*` reject every `API_TOKEN` (including `admin`) with `403 API_TOKEN_ACTION_FORBIDDEN` (`details.reason` populated).
@@ -106,7 +107,7 @@ Implement `COHOST_BROWSER`-only API Token CRUD and revocation (`/api/v1/tokens*`
 | `DELETE /api/v1/users/{userId}?confirm=true` called by `API_TOKEN (write)` | Rejected with `403 API_TOKEN_INSUFFICIENT_SCOPE` (`requiredScope: "admin"`, `actualScope: "write"`). |
 | `POST /api/v1/tokens` receives `ttlSeconds: 3599` or `ttlSeconds: 31536001` or `expiresAt` > 365 days out | Rejected with `422 VALIDATION_ERROR` listing min `3600` and max `31536000` (never clamped). |
 | `DELETE /api/v1/tokens/{nonexistentUuid}` | Returns `404 NOT_FOUND` (only after `COHOST_BROWSER` auth succeeds). |
-| `GET /api/v1/tokens` queried after `API_TOKEN_GENERATION` bump before startup reconciliation completes | Derived `status` evaluates `deploymentGen !== env.API_TOKEN_GENERATION` as `"revoked"`, so `status=active` immediately returns `0` stale-generation tokens. |
+| `GET /api/v1/tokens` queried after `API_TOKEN_GENERATION` bump before startup reconciliation completes | Derived `status` evaluates `deploymentGen !== getEnv().API_TOKEN_GENERATION` as `"revoked"`, so `status=active` immediately returns `0` stale-generation tokens. |
 
 ## Verification
 - Verified by `VER-002` cases `T21` (API Token CRUD, Hard Ban 1 for `admin` `API_TOKEN`, `[3600, 31536000]` `422` bounds, show-once secret, zero `idempotency_keys` caching, `creatorIsFormerCoHost` badge), `T22` (immediate individual & revoke-all API Token revocation including `Expired -> Revoked` & idempotency), `T23` (Step-2 guest `UserProfile` purge `409 CONFIRMATION_REQUIRED`, `409 REFERENCE_CONFLICT` for active Co-Host / Reviews / retained hides, atomic session + profile delete + avatar outbox + `ON DELETE SET NULL` + export exclusion), and `T24` (gated `GET /api/v1/openapi.json` matrix & OpenAPI 3.1.0 schema validity with zero live data).

@@ -35,7 +35,7 @@ Implement the server-side Promotion Mode engine (`src/modules/promotion/deck-ser
   - `home-bar-app:src/app/api/v1/promotion/deck/route.ts` (`GET`)
   - `home-bar-app:src/app/api/v1/promotion/preview/route.ts` (`GET`)
   - `home-bar-app:src/app/api/v1/promotion/settings/route.ts` (`GET`, `PUT`)
-- OpenAPI 3.1.0 registration of all four operations, Zod schemas, security schemes, Hard Ban 2 annotations, and error envelopes in `home-bar-app:src/lib/openapi/registry.ts` (`STR-003`).
+- OpenAPI 3.1.0 registration of all four operations, Zod schemas, security schemes, Hard Ban 2 annotations, and error envelopes through `STR-003`'s registry, appended to `home-bar-app:src/lib/openapi/manifest.ts`.
 
 **Out of Scope:**
 
@@ -44,12 +44,18 @@ Implement the server-side Promotion Mode engine (`src/modules/promotion/deck-ser
 - `authenticateRequest` middleware, multi-cookie precedence, rate-limit buckets, and `mintRollingQrTokensForDeck` implementation (owned by `CMP-001` in `STR-007` and `STR-009`).
 - Browser Display Client offline cache/polling engine and UI pages (owned by `STR-032`, `STR-033`, and `STR-034`).
 
+## Story Dependencies
+
+`STR-003` (errors, headers, OpenAPI manifest), `STR-007` (`mintRollingQrTokensForDeck`), `STR-009` (`authenticateRequest`, `RoutePolicy`), `STR-019` (`CTR-003`), `STR-026` (`CTR-005`), `STR-030` (schema and `CTR-006`).
+
 ## Target Files / Modules
 
 - `home-bar-app:src/modules/promotion/deck-service.ts` — Zod schemas, settings `GET`/atomic `PUT`, deterministic Promotion Deck & Preview assembly, strong `ETag` (`deckVersion`) computation, and `If-None-Match` matcher.
 - `home-bar-app:src/app/api/v1/promotion/deck/route.ts` — `GET /api/v1/promotion/deck` (`DISPLAY_SESSION` check-in & conditional `304`) + OpenAPI registration.
 - `home-bar-app:src/app/api/v1/promotion/preview/route.ts` — `GET /api/v1/promotion/preview` (`COHOST_BROWSER` zero-token preview) + OpenAPI registration.
 - `home-bar-app:src/app/api/v1/promotion/settings/route.ts` — `GET` & `PUT /api/v1/promotion/settings` (`COHOST_BROWSER` or `API_TOKEN` `read`/`write`+) + OpenAPI registration.
+
+- `home-bar-app:src/lib/openapi/manifest.ts` — Append all four route registrations.
 
 ## Implementation Details
 
@@ -58,12 +64,12 @@ Implement the server-side Promotion Mode engine (`src/modules/promotion/deck-ser
      ```ts
      const DECK_ROUTE_POLICY = {
        allowedPrincipals: ["DISPLAY_SESSION"],
-       apiTokenHardBanReason: "PROMOTION_MODE_FORBIDDEN",
+       hardBanReason: "PROMOTION_MODE_FORBIDDEN",
        isPromotionRoute: true,
        isCheckIn: true,
        rateLimitBucket: "promotion_checkin", // 10 req/min per displaySessionId (STR-009)
        failureMode: "api_json",
-     } as const;
+     } satisfies RoutePolicy;
      ```
      - Evaluates `hb_display` exclusively (`401 DISPLAY_SESSION_INVALID | DISPLAY_SESSION_REVOKED | DISPLAY_SESSION_EXPIRED` against `COALESCE(last_check_in_at, created_at) > 30 days` clearing `hb_display`; `403 PROMOTION_DISPLAY_REQUIRED` for non-display browser holding `hb_identity` or `hb_guest_pass`; `403 API_TOKEN_ACTION_FORBIDDEN` with `details: { reason: "PROMOTION_MODE_FORBIDDEN" }` for any `API_TOKEN` including `admin`, Hard Ban 2).
      - `isCheckIn: true` triggers `STR-009`'s `15-minute` write-throttled `promotion_display_sessions.last_check_in_at` update on both `200 OK` and `304 Not Modified` (`ADR-004` §3.3).
@@ -71,12 +77,12 @@ Implement the server-side Promotion Mode engine (`src/modules/promotion/deck-ser
      ```ts
      const PREVIEW_ROUTE_POLICY = {
        allowedPrincipals: ["COHOST_BROWSER"],
-       apiTokenHardBanReason: "PROMOTION_MODE_FORBIDDEN",
+       hardBanReason: "PROMOTION_MODE_FORBIDDEN",
        isPromotionRoute: false,
        isCoHostOnly: true,
        isCheckIn: false,
        failureMode: "api_json",
-     } as const;
+     } satisfies RoutePolicy;
      ```
      - Because `isPromotionRoute: false`, a Co-Host whose browser also carries a paired `hb_display` cookie resolves cleanly as `COHOST_BROWSER` and succeeds (`REV-009 [G1]`). Sole `hb_display` hits auth-before-scope (`401 DISPLAY_SESSION_*` clearing cookie if invalid/revoked/`> 30d` idle, else `403 FORBIDDEN_SCOPE` preserving cookie).
    - **`GET /api/v1/promotion/settings`:**
@@ -89,7 +95,7 @@ Implement the server-side Promotion Mode engine (`src/modules/promotion/deck-ser
        isCheckIn: false,
        rateLimitBucket: "api_read", // 120 req/min (burst 30) per apiTokenId
        failureMode: "api_json",
-     } as const;
+     } satisfies RoutePolicy;
      ```
    - **`PUT /api/v1/promotion/settings`:**
      ```ts
@@ -101,10 +107,10 @@ Implement the server-side Promotion Mode engine (`src/modules/promotion/deck-ser
        isCheckIn: false,
        rateLimitBucket: "api_mutation", // 30 req/min (burst 10) per apiTokenId
        failureMode: "api_json",
-     } as const;
+     } satisfies RoutePolicy;
      ```
      - Cookie-authenticated `PUT` enforces exact-origin `Origin`/`Referer` CSRF verification via `STR-009`, returning **`400 BAD_REQUEST`** with `details: { reason: "csrf_origin_mismatch" }` on mismatch (never `403 FORBIDDEN_SCOPE`, `REV-009 [G3]`). `read`-scoped `API_TOKEN` receives `403 API_TOKEN_INSUFFICIENT_SCOPE` (`{ requiredScope: "write", actualScope: "read" }`).
-   - Forward any `Set-Cookie` clear headers and `X-RateLimit-*` headers from `authenticateRequest` onto outgoing responses.
+   - Forward every `auth.setCookieHeaders` value and `auth.rateLimitHeaders` entry onto outgoing responses.
 2. **Deterministic Eligibility, Slide Ordering & Ineligible-Pin Assembly (`src/modules/promotion/deck-service.ts`, `DOM-006`):**
    - Load `promotion_mode_settings` (`id = 1`, via `ensurePromotionModeSettings` or read fallback) and all `promotion_cocktail_overrides` rows, partitioning into `pinnedByCocktailId: Map<string, number>` (sorted by `pinOrder ASC`) and `excludedIds: Set<string>`.
    - Invoke `CTR-003` `listMakeableCocktailsWithHeroAndKeyIngredients({ includeCocktailIds: [...pinnedByCocktailId.keys()] })` (`src/modules/catalog/projections.ts`). Each candidate includes `{ cocktailId, name, description, tags, isMakeable, heroPhoto: { photoId, displayUrl, thumbUrl, width, height } | null, keyIngredients }` (where `CTR-003` guarantees Required `RecipeItem`s ordered by `displayOrder ASC`, pinned `StockedBottle.brandName` else `CanonicalIngredient.name`, deduplicated preserving first occurrence, capped at top `6` per `REV-009 [G2]`).
@@ -121,7 +127,8 @@ Implement the server-side Promotion Mode engine (`src/modules/promotion/deck-ser
      - Map missing keys cleanly to `{ averageRating: null, reviewCount: 0 }` and `[]`, preserving `CTR-005`'s `rating DESC, updatedAt DESC, reviewId ASC` comment order and full `{ reviewId, cocktailId, rating, comment, authorDisplayName, authorAvatarUrl, createdAt, updatedAt }` projection.
      - Fail closed with `503 SERVICE_UNAVAILABLE` (`retryable: true`) if any upstream projection throws a PostgreSQL error.
 3. **Display-Only Rolling QR Minting, Strong `ETag` (`deckVersion`) & `304 Not Modified` (`GET /api/v1/promotion/deck`):**
-   - Call `CTR-002` `mintRollingQrTokensForDeck(db, authContext, orderedEligible.map((c) => c.cocktailId))` (`src/modules/access/projections.ts`, `STR-007`). Receives `{ accessEpoch, bucketId, issuedAt, expiresAt, serverTime, standby, byCocktailId }` anchored deterministically to `bucketId = Math.floor(nowUnix / 1350)`, `iat = bucketId * 1350`, `exp = iat + 2700` (`45m` TTL, remaining TTL `[22.5m, 45m]`), with `redeemUrl = "${APP_ORIGIN}/enter/qr?t=<token>"`.
+   - **Injectable server clock:** the deck handler in `deck-service.ts` accepts `deps.clock?: () => number` (Unix seconds, default `Math.floor(Date.now() / 1000)`) and passes `nowUnix = clock()` to the minting call, so `VER-006` `T6` controls bucket rollover.
+   - Call `CTR-002` `mintRollingQrTokensForDeck(db, authContext, orderedEligible.map((c) => c.cocktailId))` with its `nowUnix` option (`src/modules/access/projections.ts`, `STR-007`). Receives `{ accessEpoch, bucketId, issuedAt, expiresAt, serverTime, standby, byCocktailId }` anchored deterministically to `bucketId = Math.floor(nowUnix / 1350)`, `iat = bucketId * 1350`, `exp = iat + 2700` (`45m` TTL, remaining TTL `[22.5m, 45m]`), with `redeemUrl = "${APP_ORIGIN}/enter/qr?t=<token>"`.
    - Build canonical hash input object (strictly excluding volatile `serverTime`!):
      ```ts
      const etagPayload = {
@@ -180,12 +187,12 @@ Implement the server-side Promotion Mode engine (`src/modules/promotion/deck-ser
      - Execute inside **one PostgreSQL transaction** (`db.transaction`):
        1. Ensure row `id = 1` exists (`ensurePromotionModeSettings(tx)`) and acquire row lock `SELECT * FROM promotion_mode_settings WHERE id = 1 FOR UPDATE`.
        2. If optional `If-Match` / `expectedUpdatedAt` was supplied and `formatUtcIso(currentRow.updatedAt) !== normalizeExpectedUpdatedAt(expectedToken)`: abort transaction and throw **`409 CONFLICT`** (`details: { currentUpdatedAt: formatUtcIso(currentRow.updatedAt) }`, `retryable: false`).
-       3. Verify every UUID in `allIds = [...pinnedCocktailIds, ...excludedCocktailIds]` exists in `cocktails` (`SELECT id FROM cocktails WHERE id = ANY(...)`); if any IDs are missing, abort transaction and throw **`422 VALIDATION_ERROR`** listing the unknown IDs in `details.fields`.
-       4. Update `promotion_mode_settings` (`slide_duration_seconds`, `rotate_comments_within_slide`, `comment_rotation_seconds`, `updated_at = now`).
-       5. Execute `DELETE FROM promotion_cocktail_overrides` and bulk-insert all `pinned` rows (`pin_order = index`, `0..N-1`) and `excluded` rows (`pin_order = null`) with `updated_at = now`.
-     - After commit, assemble `ineligiblePinnedCocktails` and return `200 OK` with `{ rotationSettings, pinnedCocktailIds, excludedCocktailIds, ineligiblePinnedCocktails, updatedAt: formatUtcIso(now) }`.
-6. **OpenAPI 3.1.0 Registration (`src/lib/openapi/registry.ts`):**
-   - Register `GET /api/v1/promotion/deck`, `GET /api/v1/promotion/preview`, `GET /api/v1/promotion/settings`, and `PUT /api/v1/promotion/settings` with complete request/response Zod schemas, `DisplaySessionCookie` / `CoHostCookie` / `BearerAuth` security annotations, Hard Ban 2 notes on `deck` & `preview`, and `400`/`401`/`403`/`409`/`422`/`429`/`503` envelopes.
+       3. Verify every UUID in `allIds = [...pinnedCocktailIds, ...excludedCocktailIds]` exists through `CTR-003` `listMakeableCocktailsWithHeroAndKeyIngredients({ includeCocktailIds: allIds }, tx)`, which returns every requested Cocktail that exists (never query `cocktails` directly). If any requested ID is absent from the result, abort the transaction and throw **`422 VALIDATION_ERROR`** with one `{ field, code: "unknown_cocktail", message }` entry per unknown ID in `details.fields`.
+       4. Update `promotion_mode_settings` (`slide_duration_seconds`, `rotate_comments_within_slide`, `comment_rotation_seconds`) with `updated_at = date_trunc('second', GREATEST(NOW(), updated_at + INTERVAL '1 second'))`, `RETURNING updated_at`. `formatUtcIso` drops sub-second digits, so this guarantees that consecutive saves, even within one second, always produce distinct `If-Match` / `expectedUpdatedAt` tokens.
+       5. Execute `DELETE FROM promotion_cocktail_overrides` and bulk-insert all `pinned` rows (`pin_order = index`, `0..N-1`) and `excluded` rows (`pin_order = null`) with `updated_at` set to the value returned in step 4.
+     - After commit, assemble `ineligiblePinnedCocktails` and return `200 OK` with `{ rotationSettings, pinnedCocktailIds, excludedCocktailIds, ineligiblePinnedCocktails, updatedAt: formatUtcIso(returnedUpdatedAt) }`.
+6. **OpenAPI 3.1.0 Registration (`src/lib/openapi/manifest.ts`):**
+   - Register `GET /api/v1/promotion/deck`, `GET /api/v1/promotion/preview`, `GET /api/v1/promotion/settings`, and `PUT /api/v1/promotion/settings` through `STR-003`'s registry and append all four to `src/lib/openapi/manifest.ts`, with complete request/response Zod schemas, `DisplaySessionCookie` / `CoHostCookie` / `BearerAuth` security annotations, Hard Ban 2 notes on `deck` & `preview`, and `400`/`401`/`403`/`409`/`422`/`429`/`503` envelopes.
 
 ## Acceptance Criteria
 

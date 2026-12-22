@@ -3,10 +3,10 @@ id: REV-010
 type: rev
 title: "Review Execution Platform, Access, and Security Specs Pass 1"
 altitude: execution
-status: open
+status: resolved
 verdict: changes_requested
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 links:
   affects: [EPC-001, EPC-002, VER-001, VER-002, STR-001, STR-002, STR-003, STR-004, STR-005, STR-006, STR-007, STR-008, STR-009, STR-010, STR-011, STR-012]
 ---
@@ -125,31 +125,31 @@ The specs are not yet executable as written. The container image cannot build, s
 ## Resolution Log
 | Finding | Status | Notes / Linked QST or ADR |
 | :--- | :--- | :--- |
-| B1 | Open | |
-| B2 | Open | |
-| B3 | Open | |
-| B4 | Open | |
-| B5 | Open | |
-| B6 | Open | |
-| G1 | Open | |
-| G2 | Open | |
-| G3 | Open | |
-| G4 | Open | |
-| G5 | Open | |
-| G6 | Open | |
-| G7 | Open | |
-| G8 | Open | |
-| G9 | Open | |
-| G10 | Open | |
-| G11 | Open | |
-| G12 | Open | |
-| G13 | Open | |
-| S1 | Open | |
-| S2 | Open | |
-| S3 | Open | |
-| S4 | Open | |
-| S5 | Open | |
-| S6 | Open | |
-| REV-009 D1 | Open | Foundation and access slice only: paths and stories are mapped, but B2 (story order), B3 and B4 (shared signatures), and G12 (story size) remain. |
-| REV-009 D2 | Open | `STR-005` and `VER-001` `T14`–`T18` cover both CLIs, the filtered backup, restore, and bootstrap; B1, B2, B6, G7, and G8 must be fixed before the round trip can pass. |
-| REV-009 D3 | Open | `VER-002` covers most listed requirements; B2, B5, and G9 remain. |
+| B1 | Fixed | Pinned `node:22-trixie-slim`, `sharp@0.33.5`, Trixie `libvips`/`libheif`/`libde265`, build deps, and `postgresql-client` (>= 16) in `STR-001`. |
+| B2 | Fixed | Resolved all file ownership and story-order cycles (`types.ts` in `STR-006`, `bootstrap.ts` in `STR-007`, stubs in `STR-001`, explicit story-level prerequisites, `VER-002` test-only routes). |
+| B3 | Fixed | Published full `AuthContext`, `RoutePolicy`, `AuthResult`, `authenticatePage`, `hardBanReason`, `auth.rateLimitHeaders`, `auth.setCookieHeaders`, derived locked-guest fallback, browser `photo_upload` limits, and `peekLruQuota`/`consumeLruQuota`. |
+| B4 | Fixed | Locked `MediaBlobStore.put({ key, body, contentType })`, `AppError` constructor + subclasses + `csrfOriginMismatchError`/`conflict`, `{ field, code, message }`, `serializeClearCookie`, and `withIdempotencyKey`/`lookupIdempotencyKey`. |
+| B5 | Fixed | Aligned Playwright `**/*.e2e.spec.ts` and Vitest `*.integration.test.ts` patterns and moved DB-backed `VER-002` `T6`/`T7` into integration suites. |
+| B6 | Fixed | Switched `sql/restore.sql` to `\ir` and verified exact archive-root restore command in `VER-001` `T17`. |
+| G1 | Fixed | Standardized `getEnv()`, `TRUSTED_PROXY_IP_HEADER` (required in prod with rightmost-hop XFF parsing), `COHOST_ALLOWLIST`, `ALLOW_LOCAL_MEDIA_IN_PROD`, and boolean `SKIP_STARTUP_CHECKS`. |
+| G2 | Fixed | Assigned `bootstrap.ts` hook registration (`STR-007`), sweeper hooks (`STR-015`), `railway.toml`, and `scripts/migrate.ts` (`STR-001`). |
+| G3 | Fixed | Made `src/db/index.ts` lazy (`getDb()` + lazy `db` Proxy) and added env-free `next build` check to `VER-001`. |
+| G4 | Fixed | Corrected alphabet count to 31 chars (~39.6 bits) using `crypto.randomInt(ALPHABET.length)` in `STR-006`/`STR-007`/`VER-002`. |
+| G5 | Fixed | Specified `rotated_by_label` / `paired_by_label` derivation and 80-code-point truncation in `STR-006`/`STR-010`. |
+| G6 | Fixed | Serialized `withIdempotencyKey` with transaction advisory lock, expired-row replacement, caller `requestFingerprint`, `lookupIdempotencyKey` pre-check, and concurrent-replay test in `VER-002` `T16`. |
+| G7 | Fixed | Used single `REPEATABLE READ` exported snapshot (`pg_dump --snapshot`) and structural `COPY`/table leak checks in `STR-005`/`VER-001`. |
+| G8 | Fixed | Fixed `VER-001` probes (`/app/server.js` default CMD, real HEIC decode fixture, full test env, `360px` & `512 MB` checks). |
+| G9 | Fixed | Added `postgres_test`, `TEST_DATABASE_URL`, Playwright `webServer`, and all missing cases (`T27`–`T35`) to `VER-002`. |
+| G10 | Fixed | Added explicit `src/lib/openapi/manifest.ts` imported by `STR-011` and verified complete path coverage in `VER-002` `T24`. |
+| G11 | Fixed | Corrected error count to `34` and added `Vary: Authorization, Cookie` to `toErrorResponse` in `STR-003`. |
+| G12 | Fixed | Split `STR-010` (`access-service.ts`) and `STR-011` (`token-purge-service.ts`) so they never edit the same service file. |
+| G13 | Fixed | Handled `authError=failed`, `/gate` `BAR_GUEST_AUTH_LOCKED`, and sole `hb_display` notice in `STR-008`/`STR-009`/`STR-012`. |
+| S1 | Fixed | Aligned `429` threshold to 31st request (`> 30` failures) across `STR-009`/`STR-010`/`VER-002`. |
+| S2 | Fixed | URL-encoded nested `returnTo` query parameter in `STR-012`. |
+| S3 | Fixed | Used `toIsoUtcSeconds` for QR timestamps in `STR-007`. |
+| S4 | Fixed | Corrected global `src/middleware.ts` owner reference to `STR-002` in `STR-009`. |
+| S5 | Fixed | Added `postcss.config.mjs` and `eslint.config.mjs` to `STR-001`. |
+| S6 | Fixed | Replaced hardcoded migration numbers with merge-order Drizzle Kit generation across schema stories. |
+| REV-009 D1 | Fixed | Verified for re-audit in consolidated Pass 2 review (`REV-013`). |
+| REV-009 D2 | Fixed | Verified for re-audit in consolidated Pass 2 review (`REV-013`). |
+| REV-009 D3 | Fixed | Verified for re-audit in consolidated Pass 2 review (`REV-013`). |

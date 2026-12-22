@@ -43,8 +43,8 @@ Implement the authoritative on-read Makeable computation and deterministic `REV-
 
 ## Target Files / Modules
 
-- `home-bar-app:src/modules/catalog/makeable.ts` — Pure evaluators (`computeEffectiveInStock`, `computeItemSatisfied`, `computeCocktailMakeableState`, `matchesBottle`, `computeMatchedBottles`, `escapeLikePattern`) and Drizzle SQL builders (`ingredientEffectiveInStockSql`, `cocktailIsMakeableSql`, `cocktailMatchesBrandSql`, `cocktailMatchesFreeTextSql`).
-- `home-bar-app:src/modules/catalog/projections.ts` — Exports `cocktailExists`, `getCocktailSummary`, `listMakeableCocktailsWithHeroAndKeyIngredients`, `getMediaEligibility`, `getCatalogExportProjection`, and all associated TypeScript interfaces.
+- `home-bar-app:src/modules/catalog/makeable.ts` — Pure evaluators (`computeEffectiveInStock`, `computeItemSatisfied`, `computeCocktailMakeableState`, `matchesBottle`, `computeMatchedBottles`, `escapeLikePattern`) and Drizzle SQL builders (`ingredientEffectiveInStockSql`, `cocktailIsMakeableSql`, `cocktailMatchesBottleFilterSql`, `cocktailMatchesFreeTextSql`).
+- `home-bar-app:src/modules/catalog/projections.ts` — Exports `cocktailExists`, `getCocktailSummary`, `getCocktailSummaries`, `listMakeableCocktailsWithHeroAndKeyIngredients`, `getMediaEligibility`, `getCatalogExportProjection`, and all associated TypeScript interfaces.
 
 ## Implementation Details
 
@@ -150,7 +150,7 @@ Implement the authoritative on-read Makeable computation and deterministic `REV-
      }
      ```
      - Populated whenever `brand`, `bottleId`, or a brand-matching `q` query matches `>= 1` Stocked Bottle `B` on `C` satisfying `matchesBottle(C, B)` (and `B.inStock === true` when `makeableOnly === true`; all matching bottles regardless of `B.inStock` when `makeableOnly === false`).
-     - When multiple bottle query parameters are supplied simultaneously (e.g., `brand` AND `bottleId`), `matchedBottles[]` includes only bottles satisfying the combined bottle predicates.
+     - When multiple bottle query parameters are supplied simultaneously (e.g., `brand` AND `bottleId`), `matchedBottles[]` includes only bottles satisfying the combined bottle predicates (intersection). `q` is not a bottle predicate: bottles whose `brandName` matches `q` are added to that set (union, deduplicated), and without `brand`/`bottleId` the set is the `q` brand-name matches alone. Every entry still satisfies `matchesBottle(C, B)` and the `makeableOnly` stock rule.
      - `isPinned = recipeItems.some((r) => r.pinnedBottleId === b.id)`.
      - Deduplicated by `b.id` and ordered deterministically by `inStock DESC, brandName ASC, id ASC`.
      - Always `[]` when no `brand`, `bottleId`, or brand-matching `q` bottle match applies.
@@ -161,6 +161,7 @@ Implement the authoritative on-read Makeable computation and deterministic `REV-
      - Executes `SELECT 1 FROM cocktails WHERE id = $1 LIMIT 1` and returns `rows.length > 0`.
    - **2. `getCocktailSummary(cocktailId: string, txOrDb?: DbExecutor): Promise<{ id: string; name: string } | null>`** (`CMP-003`):
      - Executes `SELECT id, name FROM cocktails WHERE id = $1 LIMIT 1` and returns `{ id, name }` or `null`.
+     - Batch companion `getCocktailSummaries(cocktailIds: string[], txOrDb?: DbExecutor): Promise<Map<string, { id: string; name: string }>>`: one `WHERE id = ANY($1::uuid[])` query over deduplicated IDs; empty input returns an empty `Map` without querying. `STR-028` uses it to hydrate moderation pages without an `N+1`.
    - **3. `listMakeableCocktailsWithHeroAndKeyIngredients(opts?: { includeCocktailIds?: string[] }, txOrDb?: DbExecutor): Promise<PromotionCandidateCocktail[]>`** (`CMP-004`, `CMP-005`):
      ```ts
      export interface PromotionCandidateHeroPhoto {
@@ -245,4 +246,5 @@ Implement the authoritative on-read Makeable computation and deterministic `REV-
 
 ## Verification
 
+- Story prerequisites: `STR-003`, `STR-018`.
 - Verified by `VER-004` (`home-bar-app:tests/catalog/makeable-and-brand-search.test.ts`, Cases `T5`–`T9`, and `home-bar-app:tests/catalog/projections.integration.test.ts`, Cases `T10`–`T11`) executed via `npm run test -- tests/catalog/makeable-and-brand-search.test.ts` and `npm run test:integration -- tests/catalog/projections.integration.test.ts` in `home-bar-app`.

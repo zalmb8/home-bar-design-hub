@@ -25,6 +25,7 @@ Implement the browser-side Promotion Mode Display Client persistence, dual-clock
 
 **In Scope:**
 
+- `home-bar-app:public/promotion-sw.js`: a minimal zero-data offline app-shell Service Worker so `/promotion` can cold reload with no network (`DOM-006` State Machine 2, `ADR-004` §4.4).
 - `home-bar-app:src/modules/promotion/client/offline-store.ts`:
   - `IndexedDB` (`homebar_promo_cache`) persistence of `{ etag, cachedDeck, lastCheckInClientEpochMs, qrTokenRemainingAtCheckInMs }` with zero credential storage and zero persistence of `performance.now()`.
   - Cache API (`homebar-promo-media-v1`) media sync, `200 OK` diff pruning, and separate entry ceilings (`<= 100` Hero Photo `display` entries and `<= 100` eligible High-Rater `avatar` entries).
@@ -43,12 +44,25 @@ Implement the browser-side Promotion Mode Display Client persistence, dual-clock
 - Server-side `GET /api/v1/promotion/deck` route handler (owned by `STR-031`).
 - Co-Host settings/preview UI (owned by `STR-034`).
 
+## Story Dependencies
+
+`STR-001` (build and test runners). The `PromotionDeckPayload` wire type is declared in `offline-store.ts` from `CTR-006`, so no server module is imported; `STR-033` consumes this story.
+
 ## Target Files / Modules
 
 - `home-bar-app:src/modules/promotion/client/offline-store.ts` — `IndexedDB` (`homebar_promo_cache`), Cache API (`homebar-promo-media-v1`) diff/pruning with separate `<= 100` Hero Photo and `<= 100` avatar ceilings, dual-clock evaluator, and `wipeDisplayCache()`.
 - `home-bar-app:src/modules/promotion/client/polling.ts` — `DisplayClientRuntimeState` state machine, chained `setTimeout` `30s ± 3s` check-in loop with `10s` timeout and `15s → 30s → 60s → 120s` backoff, `5s` watchdog, and `401`/`403` wipe vs. non-wipe policy.
 
+- `home-bar-app:public/promotion-sw.js` — Offline app-shell Service Worker (registered by `STR-033`).
+
 ## Implementation Details
+
+0. **Offline App Shell (`public/promotion-sw.js`):**
+   - One cache, `homebar-promo-shell-v1`, holding only the `/promotion` HTML document and same-origin `/_next/static/*` assets. It never reads, writes, or deletes `homebar-promo-media-v1`, and never handles or caches `/api/*` (no `respondWith` for those requests). No Cocktail, photo, review, token, or QR data can enter it.
+   - `install` calls `skipWaiting()`; `activate` calls `clients.claim()` and deletes only older `homebar-promo-shell-*` caches.
+   - A `{ type: "CACHE_SHELL", assetUrls }` message makes the worker fetch `/promotion` (same-origin credentials) and the listed `/_next/static/*` URLs, store `200` responses, and drop static entries not listed. The client sends it only after a successful `200` check-in, so the stored HTML is always the paired variant (`initialPaired = true`), never a pairing screen.
+   - Fetch handling: navigation to `/promotion` is network-first and falls back to the cached document on network failure or `5xx`; `/_next/static/*` is cache-first. Online navigations never overwrite the cached document.
+   - A wipe leaves this cache alone (it holds no household data): an offline reload after a wipe finds no persisted record and shows the zero-data reconnecting screen.
 
 1. **Storage Schema & Credential Isolation (`src/modules/promotion/client/offline-store.ts`, `ADR-004` §4.4, `DOM-006` §4):**
    - **Hard Privacy/Security Rule:** Never read, mirror, or persist `hb_display` (strictly `HttpOnly` cookie), `hb_identity`, `hb_guest_pass`, or any auth header in `IndexedDB`, `localStorage`, `sessionStorage`, or Cache API (`NFR-001`).
@@ -87,7 +101,7 @@ Implement the browser-side Promotion Mode Display Client persistence, dual-clock
    - Maintain in-memory clock anchor state:
      - `lastSuccessfulCheckInMonotonicMs: number | null` *(strictly in-memory)*
      - `coldReloadBaseElapsedMs: number` *(0 during an online session; initialized to `offlineElapsedMs` on offline cold reload)*
-     - `backwardClockJumpDetected: boolean` *(reset to `false` on next `200`/`304` check-in)*
+     - `backwardClockJumpDetected: boolean` *(reset to `false` only by the next `200` check-in)*
    - **On `200 OK` Check-In:**
      - Compute `qrTokenRemainingAtCheckInMs = Math.max(0, Date.parse(deck.qrTokenExpiresAt) - Date.parse(deck.serverTime))` (server-side delta, immune to client-vs-server clock offset per `ADR-004` §4.1).
      - Set `lastSuccessfulCheckInMonotonicMs = clock.nowMonotonicMs()`, `coldReloadBaseElapsedMs = 0`, `backwardClockJumpDetected = false`.
@@ -100,14 +114,14 @@ Implement the browser-side Promotion Mode Display Client persistence, dual-clock
      - If `!persisted || !persisted.cachedDeck || persisted.lastCheckInClientEpochMs === null`: return `{ bootStatus: "NoCache" }` (await immediate check-in).
      - Compute `offlineElapsedMs = clock.nowEpochMs() - persisted.lastCheckInClientEpochMs`.
      - If `offlineElapsedMs >= OFFLINE_CUTOFF_MS` (`>= 43,200,000 ms`): return `{ bootStatus: "OfflineCutoffWiped", requiresWipe: true }` — controller MUST execute `await wipeDisplayCache()` **before** rendering any slide (`NFR-003`).
-     - If `offlineElapsedMs < 0` (backward wall-clock jump `Date.now() < lastCheckInClientEpochMs`): set `backwardClockJumpDetected = true`, `coldReloadBaseElapsedMs = 0`, `lastSuccessfulCheckInMonotonicMs = clock.nowMonotonicMs()`, and enter `DegradedOfflineQrExpired` (conservative guard: `0` expired QR codes shown until next `200`/`304` check-in).
+     - If `offlineElapsedMs < 0` (backward wall-clock jump `Date.now() < lastCheckInClientEpochMs`): set `backwardClockJumpDetected = true`, `coldReloadBaseElapsedMs = 0`, `lastSuccessfulCheckInMonotonicMs = clock.nowMonotonicMs()`, and enter `DegradedOfflineQrExpired` (conservative guard: `0` expired QR codes shown until the next `200` check-in). While the flag is set, every poll **omits `If-None-Match`**, forcing `200 OK` with fresh `serverTime` and `qrTokenExpiresAt`; a `304` could not account for the time spent powered off.
      - Else (`0 <= offlineElapsedMs < OFFLINE_CUTOFF_MS`): set `coldReloadBaseElapsedMs = offlineElapsedMs`, `lastSuccessfulCheckInMonotonicMs = clock.nowMonotonicMs()`, `backwardClockJumpDetected = false`. If `persisted.qrTokenRemainingAtCheckInMs === null || persisted.qrTokenRemainingAtCheckInMs - offlineElapsedMs <= QR_SAFETY_BUFFER_MS`, enter `DegradedOfflineQrExpired`; else enter `DegradedOfflineQrValid`.
    - **Within-Session Evaluation (`evaluateClockWatchdog()` — Run on Every `5s` Watchdog Tick, Failed Poll, and Slide Transition):**
      - `totalElapsedSinceCheckInMs = coldReloadBaseElapsedMs + (clock.nowMonotonicMs() - lastSuccessfulCheckInMonotonicMs)`.
      - If `totalElapsedSinceCheckInMs >= OFFLINE_CUTOFF_MS`: trigger immediate `wipeDisplayCache()` and transition to `OfflineCutoffWiped`.
      - Else compute `qrRemainingMs = (qrTokenRemainingAtCheckInMs ?? 0) - totalElapsedSinceCheckInMs`. If `backwardClockJumpDetected || qrRemainingMs <= QR_SAFETY_BUFFER_MS`: transition to `DegradedOfflineQrExpired` (immediately hiding live QR codes).
 3. **Chained Polling Loop, Bounded Backoff & Error State Machine (`src/modules/promotion/client/polling.ts`):**
-   - **Timers:** Strictly chained `setTimeout` for both polling (`pollTimer`) and the `5s` local watchdog (`watchdogTimer`) — NEVER overlapping `setInterval`. Each `fetch` uses a fresh `AbortController` aborted after `10_000 ms` (`POLL_TIMEOUT_MS`). Exposes `start()`, `stop()` / `destroy()`, `evaluateNow()`, and `handleExternalStatusCode(status, errorCode)` for media fetch callbacks.
+   - **Timers:** Strictly chained `setTimeout` for both polling (`pollTimer`) and the `5s` local watchdog (`watchdogTimer`) — NEVER overlapping `setInterval`. Every deck `fetch()` sets `cache: "no-store"` and `credentials: "same-origin"`, so the browser HTTP cache can never replay an old `serverTime`. Each `fetch` uses a fresh `AbortController` aborted after `10_000 ms` (`POLL_TIMEOUT_MS`). Exposes `start()`, `stop()` / `destroy()`, `evaluateNow()`, and `handleExternalStatusCode(status, errorCode)` for media fetch callbacks.
    - **Steady-State Interval:** `30_000 + Math.round((random() * 2 - 1) * 3_000)` (`30s ± 3s` → `[27_000, 33_000]` ms).
    - **Transient Failure Backoff Sequence:** `BACKOFF_STEPS_MS = [15_000, 30_000, 60_000, 120_000]`.
      - Step index increments by `1` on each consecutive transient failure (clamped at index `3` → `120s`).
@@ -126,6 +140,8 @@ Implement the browser-side Promotion Mode Display Client persistence, dual-clock
 
 ## Acceptance Criteria
 
+- [ ] With the browser context fully offline, a reload of `/promotion` loads from `homebar-promo-shell-v1` and runs the cold-boot guard; that cache contains only `/promotion` and `/_next/static/*`.
+- [ ] The first poll after a backward clock jump sends no `If-None-Match`, and every deck request uses `cache: "no-store"`.
 - [ ] `offline-store.ts` persists strictly `{ etag, cachedDeck, lastCheckInClientEpochMs, qrTokenRemainingAtCheckInMs }` in `IndexedDB` (`homebar_promo_cache`), NEVER stores `hb_display` or `performance.now()`, and prunes `homebar-promo-media-v1` on `200 OK` diffs while enforcing separate `<= 100` Hero Photo and `<= 100` avatar ceilings.
 - [ ] Within an active document session, QR expiry tracks elapsed time strictly via in-memory `performance.now()` (unaffected by wall-clock shifts) and transitions to `DegradedOfflineQrExpired` once remaining TTL reaches `<= 60,000 ms` (`0` expired QR codes shown); `304 Not Modified` responses reset the 12-hour offline clock while accurately decrementing `qrTokenRemainingAtCheckInMs`.
 - [ ] Across a cold reload while offline, `evaluateColdBootCache` computes `offlineElapsedMs = Date.now() - lastCheckInClientEpochMs`: wipes cache **before** rendering any slide when `>= 43,200,000 ms` (`12h`), conservatively treats `Date.now() < lastCheckInClientEpochMs` (backward clock jump) as `DegradedOfflineQrExpired`, and otherwise resumes `DegradedOfflineQrValid` / `DegradedOfflineQrExpired` anchored to in-memory `performance.now()`.
@@ -148,4 +164,4 @@ Implement the browser-side Promotion Mode Display Client persistence, dual-clock
 
 ## Verification
 
-- Verified by `VER-006` (`home-bar-app:tests/promotion/offline-watchdog-polling.test.ts`, Cases `T12`–`T16`, plus end-to-end cold-reload/offline/soak validation in `tests/promotion/display-client.e2e.spec.ts` and `tests/promotion/display-soak.e2e.spec.ts` Cases `T20`–`T22`) executed via `npm run test -- tests/promotion/offline-watchdog-polling.test.ts` in `home-bar-app`.
+- Verified by `VER-006` (`home-bar-app:tests/promotion/offline-watchdog-polling.test.ts`, Cases `T12`–`T16`, plus end-to-end cold-reload/offline/soak validation in `tests/promotion/display-client.e2e.spec.ts` and `tests/promotion/display-soak.e2e.spec.ts` Cases `T20`–`T22`) executed via `npm run test -- tests/promotion/offline-watchdog-polling.test.ts` in `home-bar-app`; the Playwright commands are in `VER-006`.

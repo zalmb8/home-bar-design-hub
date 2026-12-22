@@ -44,12 +44,22 @@ Build the folded, mobile-first (`360px`+ zero horizontal scroll) Co-Host **Cockt
 - `home-bar-app:src/app/(admin)/admin/cocktails/page.tsx` — Co-Host Cocktail Curation & Photo Gallery admin page.
 - `home-bar-app:src/app/(admin)/admin/inventory/page.tsx` — Co-Host On-Hand Inventory admin page.
 - `home-bar-app:src/components/catalog/admin/` — Client components (`CocktailEditorForm.tsx`, `CocktailGalleryManager.tsx`, `DeleteCocktailDialog.tsx`, `InventoryManager.tsx`, `draft-storage.ts`).
+- `home-bar-app:src/components/shell/AppHeader.tsx` — Used, not restructured: `STR-012` owns it; this story only registers `clearAllCatalogDrafts()` with its logout cleanup callback registry.
 
 ## Implementation Details
 
 1. **Server-Side `COHOST_BROWSER` Gate & Mobile-First `360px`+ Baseline (`NFR-001`, `NFR-002`, `STR-009`):**
-   - Both `/admin/cocktails/page.tsx` and `/admin/inventory/page.tsx` export `dynamic = "force-dynamic"` and verify `authenticateRequest(req, { allowedPrincipals: ["COHOST_BROWSER"], isCoHostOnly: true, isPromotionRoute: false, isCheckIn: false, failureMode: "html_gate_redirect" })` before querying data.
-   - Unauthenticated callers redirect `303` to `/gate`; non-Co-Host unlocked Bar Guests are blocked server-side (`403` / redirect to `/`) with zero admin data or `totalReviewCount` leaked.
+   - Both `/admin/cocktails/page.tsx` and `/admin/inventory/page.tsx` export `dynamic = "force-dynamic"` and call `STR-009` `authenticatePage` before querying data:
+     ```ts
+     const COHOST_PAGE_POLICY = {
+       allowedPrincipals: ["COHOST_BROWSER"],
+       isCoHostOnly: true,
+       isPromotionRoute: false,
+       isCheckIn: false,
+       failureMode: "html_gate_redirect",
+     } satisfies RoutePolicy;
+     ```
+   - Unauthenticated callers are redirected (`307`/`303`) to `/gate`; non-Co-Host Bar Guests (`403`) are redirected to `/`, with zero admin data or `totalReviewCount` leaked. Server Components never emit `Set-Cookie`.
    - All layouts target `360px` minimum viewport width (`document.documentElement.scrollWidth <= 360`), `>= 44px` tap targets on every toggle, button, select, and drag/reorder arrow, and stacked mobile cards expanding cleanly on wider screens.
 
 2. **Mid-Edit Session-Expiry `sessionStorage` Draft Manager (`draft-storage.ts`, `CMP-002`, `FLW-001`, `NFR-001`):**
@@ -58,13 +68,13 @@ Build the folded, mobile-first (`360px`+ zero horizontal scroll) Co-Host **Cockt
    - On any API mutation returning **`401 COHOST_SESSION_EXPIRED`**: preserve the `sessionStorage` draft, display a prominent non-destructive banner *"Your Co-Host session expired. Sign in with Google to continue where you left off."* with a link to `/auth/google/start?returnTo=<encodedCurrentPath>`.
    - **Mandatory Draft Cleanup:**
      - Clear the specific `hb_draft:*` key on successful `2xx` save or explicit `"Discard draft"`.
-     - Export `clearAllCatalogDrafts()` removing every `hb_draft:*` key from `sessionStorage`; invoke it immediately whenever ANY API call returns **`403 FORBIDDEN_COHOST_REQUIRED`** (e.g., email removed from `COHOST_ALLOWLIST`) and wire it into the app shell's logout action (`POST /api/v1/auth/logout`).
+     - Export `clearAllCatalogDrafts()` removing every `hb_draft:*` key from `sessionStorage`; invoke it immediately whenever ANY API call returns **`403 FORBIDDEN_COHOST_REQUIRED`** (e.g., email removed from `COHOST_ALLOWLIST`) and register it with the logout cleanup callback registry of `STR-012`'s `src/components/shell/AppHeader.tsx` so it runs on Co-Host logout (`POST /api/v1/auth/logout`).
 
 3. **Co-Host Cocktail Curation & Recipe Editor (`src/app/(admin)/admin/cocktails/page.tsx` + `CocktailEditorForm.tsx`):**
-   - Lists all household Cocktails (`makeableOnly=false`) with search input, Makeable/Unavailable badge, photo count, `"New Cocktail"` button, `"Edit"` action, and `"Delete"` action.
+   - Lists all household Cocktails (`makeableOnly=false`) with server-side search (`q`) and `limit=50`/`offset` pagination, Makeable/Unavailable badge, photo count, `"New Cocktail"` button, `"Edit"` action, and `"Delete"` action.
    - Structured editor fields matching `CTR-004` / `DOM-003`: `name` (`1..120`), `description` (`<= 500`), dynamic ordered `preparationSteps` (`>= 1` step, add/remove/move), `preparationNotes` (`<= 1000`), `attribution` (`<= 200`), `baseSpirit`, `flavorProfiles` chips (`<= 10`), and `tags` chips (`<= 15`).
    - **Recipe Items Editor (`conceptual-domain.md` Rule 2):**
-     - Each row selects a `CanonicalIngredient` (hydrated from `GET /api/v1/ingredients?includeBottles=true`), `quantity` (numeric input; optional/blank allowed ONLY when `unit` matches `"top"`, `"rinse"`, `"to taste"`, or `"garnish"` — inline helper explains this rule), `unit`, optional `preparationNote`, `isRequired` toggle (default `true`), and row move/remove controls.
+     - Each row selects a `CanonicalIngredient` through a searchable picker backed by `GET /api/v1/ingredients?includeBottles=true&q=<text>&limit=50&offset=<n>` (debounced `200ms`, with `"Load more"` while `hasMore`), so ingredients beyond the first page are selectable; already-selected ingredients absent from the results are hydrated with `GET /api/v1/ingredients/{ingredientId}`. Each row also has `quantity` (numeric input; optional/blank allowed ONLY when `unit` matches `"top"`, `"rinse"`, `"to taste"`, or `"garnish"` — inline helper explains this rule), `unit`, optional `preparationNote`, `isRequired` toggle (default `true`), and row move/remove controls.
      - **Constrained Pinned Bottle Picker:** Displays `<select>` containing `"Any in-stock bottle (generic)"` (`null`) plus **strictly** the `StockedBottle`s whose `ingredientId === row.ingredientId` (disabled/hidden when that ingredient has `0` bottles). Changing `ingredientId` immediately resets `row.pinnedBottleId = null` so invalid cross-ingredient pins cannot be submitted from the UI.
    - Submits `POST /api/v1/cocktails` (create) or `PUT /api/v1/cocktails/{cocktailId}` (edit) with `credentials: "same-origin"`, surfacing `409 DUPLICATE_RESOURCE` and `422 VALIDATION_ERROR` (`details.fields`) inline without discarding form state.
 
@@ -88,7 +98,7 @@ Build the folded, mobile-first (`360px`+ zero horizontal scroll) Co-Host **Cockt
    - **Concurrent-Review Race Handling:** If the API responds **`409 CONFIRMATION_REQUIRED`**, updates the modal state with `error.details.reviewCount` and `error.details.photoCount`, displays a prominent warning (*"New review activity detected! Updated count: `<newCount>` review(s). Confirm again to permanently delete."*), and re-enables confirm with the refreshed `expectedReviewCount`.
 
 6. **Co-Host On-Hand Inventory Management (`src/app/(admin)/admin/inventory/page.tsx` + `InventoryManager.tsx`, `DOM-004`):**
-   - Loads `GET /api/v1/ingredients?includeBottles=true&limit=100` server-side for instant first paint, with client search, category filter, and stock status filter (`All` / `In Stock` / `Out of Stock`).
+   - Loads the first page (`includeBottles=true&limit=50`) server-side via `listIngredients` for instant first paint. Search (`q`), category filter, and stock status filter (`All` / `In Stock` / `Out of Stock` → `inStock`) are **server-side** query parameters, with `Previous`/`Next` pagination on `offset`; changing a filter resets `offset` to `0`.
    - **Direct vs. Bottle-Derived Clarity (`DOM-004`):**
      - When `ingredient.stockMode === "direct"` (`bottleCount === 0`): renders a `>= 44px` **1-tap `In Stock` / `Out of Stock` toggle button** calling `PUT /api/v1/ingredients/{ingredientId}/stock` with optimistic loading state and rollback on error.
      - When `ingredient.stockMode === "bottle_derived"` (`bottleCount >= 1`): renders a read-only derived status pill (*"In Stock — 2 of 3 bottles"* or *"Out of Stock — 0 of 2 bottles"*) and never offers a direct parent toggle (preventing `422` confusion), while still allowing `name` and `category` edits (`PATCH /api/v1/ingredients/{ingredientId}`).
@@ -97,7 +107,7 @@ Build the folded, mobile-first (`360px`+ zero horizontal scroll) Co-Host **Cockt
      - **"+ Add Stocked Bottle"** inline form (`brandName`, `inStock` default `true`, optional `note`) calling `POST /api/v1/ingredients/{ingredientId}/bottles`.
      - **Last-Bottle Warning (`DOM-004` Invariant 2):** Deleting a bottle when `ingredient.bottleCount === 1` opens a confirmation prompt warning: *"Deleting the last bottle under `<ingredient.name>` will revert `<ingredient.name>` to direct tracking and default it to Out of Stock."*
    - **Affected Makeable Feedback & `409 REFERENCE_CONFLICT` Guidance (`FLW-001`):**
-     - After every stock toggle or bottle add/delete, displays a brief accessible live toast (`role="status"`) reporting `affectedMakeableCocktailCount` (e.g., *"Stock updated — 2 cocktails changed Makeable status."*).
+     - After every stock toggle or bottle add, displays a brief accessible live toast (`role="status"`) reporting `affectedMakeableCocktailCount` (e.g., *"Stock updated — 2 cocktails changed Makeable status."*). Bottle delete returns no such count (`CTR-004`, `STR-021`), so its toast only confirms the deletion and any `revertedToDirectOutOfStock`.
      - When deleting an ingredient or pinned bottle fails with **`409 REFERENCE_CONFLICT`**, renders an inline callout listing every Cocktail in `error.details.referencingCocktails` (and `stockedBottleCount` if non-zero) with links to edit them on `/admin/cocktails`.
 
 ## Acceptance Criteria
@@ -107,6 +117,7 @@ Build the folded, mobile-first (`360px`+ zero horizontal scroll) Co-Host **Cockt
 - [ ] `CocktailGalleryManager` rejects `> 10 MB` files client-side without clearing unsaved form fields, displays retryable `503` backpressure notices cleanly, reorders via `PUT .../photos/order`, sets Hero via `PATCH` (never offering un-Hero), and updates the Hero badge immediately to `promotedHeroPhotoId` on Hero deletion.
 - [ ] `DeleteCocktailDialog` displays fresh `totalReviewCount`, submits `?confirmDeleteReviews=true&expectedReviewCount=<n>` (or `?expectedReviewCount=0`), and updates its count cleanly if a mid-dialog Review returns `409 CONFIRMATION_REQUIRED`.
 - [ ] `InventoryManager` supports 1-tap `In Stock` / `Out of Stock` toggles for direct ingredients and Stocked Bottles, displays `Direct` vs. `Bottle-Derived` badges accurately, warns before deleting the last bottle (`DirectOutOfStock` revert), surfaces `affectedMakeableCocktailCount` feedback, and displays `409 REFERENCE_CONFLICT` blocking Cocktails clearly.
+- [ ] Co-Host Cocktail list, Inventory, and the recipe Ingredient picker search and paginate server-side, reaching records beyond `100` ingredients and `50` cocktails.
 - [ ] Unsaved Cocktail/Ingredient/Bottle drafts persist in `sessionStorage` across `401 COHOST_SESSION_EXPIRED` Google re-auth, restore cleanly upon return, and clear immediately upon save, explicit discard, logout, or `403 FORBIDDEN_COHOST_REQUIRED`.
 
 ## Edge Cases & Error Handling
@@ -122,4 +133,5 @@ Build the folded, mobile-first (`360px`+ zero horizontal scroll) Co-Host **Cockt
 
 ## Verification
 
-- Verified by `VER-004` Playwright E2E suite (`home-bar-app:tests/catalog/catalog-ui.spec.ts`, Cases `T29`–`T30`) testing `360px` zero horizontal scroll on `/admin/cocktails` and `/admin/inventory`, constrained pinned-bottle picker, `10 MB` client guard, `409 CONFIRMATION_REQUIRED` mid-dialog refresh, 1-tap inventory toggles + last-bottle warning, and `sessionStorage` draft restore/wipe.
+- Story prerequisites: `STR-009`, `STR-012` (`AppHeader.tsx`), `STR-020`, `STR-021`, `STR-022`.
+- Verified by `VER-004` Playwright E2E suite (`home-bar-app:tests/catalog/catalog-ui.e2e.spec.ts`, `--project=mobile-360`, Cases `T29`–`T30` and `T32`) testing `360px` zero horizontal scroll on `/admin/cocktails` and `/admin/inventory`, constrained pinned-bottle picker, `10 MB` client guard, `409 CONFIRMATION_REQUIRED` mid-dialog refresh, 1-tap inventory toggles + last-bottle warning, and `sessionStorage` draft restore/wipe.

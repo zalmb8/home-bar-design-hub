@@ -36,7 +36,7 @@ Implement the `CTR-004` Cocktail, Canonical Ingredient, and Stocked Bottle mutat
   - `home-bar-app:src/app/api/v1/bottles/[bottleId]/route.ts` (`PATCH`, `DELETE`)
   - `home-bar-app:src/app/api/v1/bottles/[bottleId]/stock/route.ts` (`PUT`)
 - `Idempotency-Key` support (`STR-009`) on all three `POST` mutation routes (`409 IDEMPOTENCY_KEY_CONFLICT` on mismatched payload).
-- OpenAPI 3.1 registration of all 12 mutation operations in `home-bar-app:src/lib/openapi/registry.ts`.
+- OpenAPI 3.1 registration of all 12 mutation operations (`src/lib/openapi/registry.ts`), appended to `home-bar-app:src/lib/openapi/manifest.ts`.
 
 **Out of Scope:**
 
@@ -55,6 +55,7 @@ Implement the `CTR-004` Cocktail, Canonical Ingredient, and Stocked Bottle mutat
 - `home-bar-app:src/app/api/v1/ingredients/[ingredientId]/bottles/route.ts` — `POST /api/v1/ingredients/{ingredientId}/bottles`.
 - `home-bar-app:src/app/api/v1/bottles/[bottleId]/route.ts` — `PATCH`, `DELETE /api/v1/bottles/{bottleId}`.
 - `home-bar-app:src/app/api/v1/bottles/[bottleId]/stock/route.ts` — `PUT /api/v1/bottles/{bottleId}/stock`.
+- `home-bar-app:src/lib/openapi/manifest.ts` — Appends the 12 mutation registrations.
 
 ## Implementation Details
 
@@ -69,13 +70,14 @@ Implement the `CTR-004` Cocktail, Canonical Ingredient, and Stocked Bottle mutat
        isCheckIn: false,
        rateLimitBucket: "api_mutation",
        failureMode: "api_json",
-     } as const;
+     } satisfies RoutePolicy;
      ```
    - Route policy for `DELETE /api/v1/cocktails/{cocktailId}`: identical except **`requiredApiTokenScope: "admin"`** (`write` token → `403 API_TOKEN_INSUFFICIENT_SCOPE` with `details: { requiredScope: "admin", actualScope: "write" }`).
    - Cookie CSRF failures return `400 BAD_REQUEST` (`details: { reason: "csrf_origin_mismatch" }`; never `403 FORBIDDEN_SCOPE`).
    - Non-JSON `Content-Type` on `POST`/`PUT`/`PATCH` routes returns `415 UNSUPPORTED_MEDIA_TYPE`; malformed JSON body returns `400 BAD_REQUEST`; malformed UUID path parameter returns `400 BAD_REQUEST`.
-   - Wrap `POST /api/v1/cocktails`, `POST /api/v1/ingredients`, and `POST /api/v1/ingredients/{ingredientId}/bottles` with `STR-009` `withIdempotencyKey` (`24h` replay cache; `409 IDEMPOTENCY_KEY_CONFLICT` on mismatched payload/path/method).
-   - Emit `buildApiJsonHeaders(requestId, auth.rateLimitHeaders)` on every `2xx` response (`X-RateLimit-*` on `API_TOKEN` calls).
+   - Wrap `POST /api/v1/cocktails`, `POST /api/v1/ingredients`, and `POST /api/v1/ingredients/{ingredientId}/bottles` with `STR-009` `withIdempotencyKey({ actorKey, idempotencyKey, method, path, requestFingerprint, execute })` when `Idempotency-Key` is supplied, passing the SHA-256 of the raw request body as `requestFingerprint` (`24h` replay cache; `409 IDEMPOTENCY_KEY_CONFLICT` on mismatched payload/path/method).
+   - Emit `buildApiJsonHeaders(requestId, auth.rateLimitHeaders)` on every `2xx` response (`X-RateLimit-*` on `API_TOKEN` calls) and forward `auth.setCookieHeaders`.
+   - Every `422` uses `details.fields` entries shaped `{ field, code, message }`.
 
 2. **Cocktail Create, Replace & Partial Update (`POST`, `PUT`, `PATCH /api/v1/cocktails[/{cocktailId}]`, `DOM-003`):**
    - **Field validation & normalization (`422 VALIDATION_ERROR` with `details.fields` on failure):**
@@ -90,16 +92,17 @@ Implement the `CTR-004` Cocktail, Canonical Ingredient, and Stocked Bottle mutat
      - `recipeItems`: minimum `1` item (required on `POST`/`PUT`; optional on `PATCH`, and when provided on `PATCH` atomically replaces the full list):
        - `ingredientId`: UUIDv7; `pinnedBottleId`: UUIDv7 or `null` (default `null`).
        - `unit`: trimmed `1..32` chars.
-       - `quantity`: finite positive number `> 0` (`NUMERIC(8,3)`), OR `null` **strictly** when `unit.trim().toLowerCase()` ∈ `{"top", "rinse", "to taste", "garnish"}` (`422 VALIDATION_ERROR` otherwise).
+       - `quantity`: finite number with `0.001 <= quantity <= 9999.999` (`NUMERIC(8,3)`; values outside this range, including ones that would round to `0` or overflow, are `422 VALIDATION_ERROR` before any database write), OR `null` **strictly** when `unit.trim().toLowerCase()` ∈ `{"top", "rinse", "to taste", "garnish"}` (`422 VALIDATION_ERROR` otherwise).
        - `preparationNote`: optional string or `null`; trimmed, empty/whitespace → `null`, `<= 150` chars.
        - `isRequired`: boolean (default `true`); `displayOrder`: non-negative integer (`>= 0`).
      - `PATCH` rejects empty `{}` with `422 VALIDATION_ERROR`.
    - **Transaction & FK Validation:**
      - Inside one ACID transaction (acquiring `cocktails FOR UPDATE` on `PUT`/`PATCH`, returning `404 NOT_FOUND` if missing):
-       1. Batch-verify every referenced `ingredientId` exists in `canonical_ingredients` and every non-null `pinnedBottleId` exists in `stocked_bottles` AND satisfies `bottle.ingredient_id === item.ingredientId` — any missing UUID or cross-ingredient pin throws **`422 VALIDATION_ERROR`** with exact `details.fields` paths (e.g., `recipeItems[0].pinnedBottleId`), backed by PostgreSQL's composite FK.
+       1. Batch-verify every referenced `ingredientId` exists in `canonical_ingredients` and every non-null `pinnedBottleId` exists in `stocked_bottles` AND satisfies `bottle.ingredient_id === item.ingredientId` — any missing UUID or cross-ingredient pin throws **`422 VALIDATION_ERROR`** with exact `details.fields` `field` values (e.g., `recipeItems[0].pinnedBottleId`), backed by PostgreSQL's composite FK.
+          - **FK race:** an ingredient or bottle deleted between this check and the insert raises SQLSTATE `23503`. Map by constraint name: `recipe_items_ingredient_id_fkey` or `recipe_items_pinned_bottle_fk` → `422 VALIDATION_ERROR` (never `500`).
        2. Insert or update `cocktails` (mapping PostgreSQL SQLSTATE `23505` on `cocktails_name_lower_uniq` to **`409 DUPLICATE_RESOURCE`**).
        3. On `POST`, `PUT`, or `PATCH` with `recipeItems`: delete prior `recipe_items` (on update) and insert all new `recipe_items` with fresh UUIDv7 IDs.
-     - After commit, return full Cocktail detail via `STR-020` `getCocktailDetail` (`201 Created` for `POST`, `200 OK` for `PUT`/`PATCH`, including `totalReviewCount` for `COHOST_BROWSER` and `API_TOKEN (admin)`).
+     - After commit, return full Cocktail detail via `STR-020` `getCocktailDetail(cocktailId, { includeTotalReviewCount })` (`201 Created` for `POST`, `200 OK` for `PUT`/`PATCH`, including `totalReviewCount` for `COHOST_BROWSER` and `API_TOKEN (admin)`).
 
 3. **Guarded Destructive Cocktail Deletion (`DELETE /api/v1/cocktails/{cocktailId}`, `REV-004 [D6]`):**
    - Parse query params strictly:
@@ -135,7 +138,7 @@ Implement the `CTR-004` Cocktail, Canonical Ingredient, and Stocked Bottle mutat
      4. **Conservative last-bottle revert (`DOM-004` Invariant 2):** If `remainingBottleCount === 0`, atomically execute `UPDATE canonical_ingredients SET direct_in_stock = false, updated_at = $now WHERE id = $ingredientId` and set `revertedToDirectOutOfStock = true`; otherwise update parent `updated_at = $now` and set `revertedToDirectOutOfStock = false`.
      5. Return `200 OK` `{ deletedBottleId: bottleId, ingredient: { id, name, stockMode, inStock, bottleCount: remainingBottleCount, inStockBottleCount }, revertedToDirectOutOfStock }`.
 
-6. **OpenAPI 3.1 Registration (`src/lib/openapi/registry.ts`):**
+6. **OpenAPI 3.1 Registration (`src/lib/openapi/registry.ts` + `manifest.ts`):**
    - Register all 12 mutation routes with full Zod request/response schemas, `Idempotency-Key` header parameter on `POST` routes, `write` vs. `admin` scope documentation, and complete error status matrix (`400`, `401`, `403`, `404`, `409`, `415`, `422`, `429`, `503`).
 
 ## Acceptance Criteria
@@ -158,8 +161,11 @@ Implement the `CTR-004` Cocktail, Canonical Ingredient, and Stocked Bottle mutat
 | Two concurrent `DELETE /api/v1/bottles/{id}` requests delete the last two bottles of `Vodka` simultaneously | `canonical_ingredients FOR UPDATE` serializes both transactions: first returns `revertedToDirectOutOfStock: false` (`bottleCount: 1`), second returns `revertedToDirectOutOfStock: true` (`bottleCount: 0`, `direct_in_stock: false`, `stockMode: "direct"`, `inStock: false`). |
 | `PATCH /api/v1/cocktails/{id}` omits `recipeItems` and updates only `description` | Updates `description` and `updated_at`, leaving existing `recipe_items` and `cocktail_photos` untouched. |
 | `POST /api/v1/cocktails` with `quantity: null, unit: "oz"` or `recipeItems: []` | `422 VALIDATION_ERROR` with `details.fields`. |
+| `quantity` of `0.0004` or `10000` | `422 VALIDATION_ERROR`; no database error. |
+| Referenced ingredient or pinned bottle deleted between the pre-check and the `recipe_items` insert | `23503` mapped by constraint name to `422 VALIDATION_ERROR`; transaction rolls back. |
 | Cookie `POST`/`PUT`/`PATCH`/`DELETE` with mismatched `Origin` | `400 BAD_REQUEST` (`details: { reason: "csrf_origin_mismatch" }`; never `403 FORBIDDEN_SCOPE`). |
 
 ## Verification
 
+- Story prerequisites: `STR-003`, `STR-009`, `STR-013` (`buildCocktailPhotoKeys`), `STR-015`, `STR-019`, `STR-020` (strictly before this story: shared route files and `getCocktailDetail`), `STR-026`.
 - Verified by `VER-004` (`home-bar-app:tests/catalog/write-routes.integration.test.ts`, Cases `T16`–`T21`) executed via `npm run test:integration -- tests/catalog/write-routes.integration.test.ts` in `home-bar-app`.

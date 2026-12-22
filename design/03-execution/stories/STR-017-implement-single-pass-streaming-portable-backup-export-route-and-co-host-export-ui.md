@@ -26,7 +26,7 @@ Implement the `COHOST_BROWSER`-only single-pass streaming `.tar.gz` portable hou
 **In Scope:**
 
 - `COHOST_BROWSER`-only authentication (`hb_identity` + per-request `COHOST_ALLOWLIST` + `Origin`/`Referer` CSRF verification failing with `400 BAD_REQUEST` `csrf_origin_mismatch`), explicitly rejecting **any `API Token` (including `admin`)** with `403 API_TOKEN_ACTION_FORBIDDEN` (`details: { reason: "ADMIN_EXPORT_REQUIRES_COHOST_BROWSER" }`).
-- Per-Co-Host in-process rate limiting (`<= 2 exports / 15 min` emitting `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, and `Retry-After` on `429`) and per-instance **`max 1` concurrent export lock** rejecting overlapping requests with `503 SERVICE_UNAVAILABLE` + `Retry-After: 30` without interrupting the active stream or consuming the rejected caller's quota.
+- Per-Co-Host rate limiting (`<= 2 exports / 15 min` emitting `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, and `Retry-After` on `429`) through `STR-009`'s single `admin_export` store, and a per-instance **`max 1` concurrent export lock** rejecting overlapping requests with `503 SERVICE_UNAVAILABLE` + `Retry-After: 30` without interrupting the active stream or consuming the rejected caller's quota.
 - Snapshot read across allowlisted in-process projections from `CTR-002` (`getUserProfilesForExport`), `CTR-003` (`getCatalogExportProjection`), `CTR-005` (`getReviewsExportProjection`), and `CTR-006` (`getPromotionExportProjection`) inside one `REPEATABLE READ READ ONLY` transaction released before media streaming begins.
 - Single-pass streaming `.tar.gz` assembly (`tar-stream` + `zlib.createGzip()`) emitting `data.json`, then `media/cocktails/...`, then `media/avatars/...` (hashed on the fly with zero full-archive RAM buffering inside `512 MB`), and writing `manifest.json` (`schemaVersion: "home-bar-export/v1"`, UTC timestamp, entity counts, SHA-256 checksums) as the **final** member.
 - Strict exclusion of all emails (`verifiedEmail`), House Code secrets/epochs, OAuth tokens, active sessions, Pairing Codes, Display Sessions, API Token secrets/hashes, `hiddenByApiTokenId`, and operational tables while preserving `userProfiles[].googleSub` and `reviewHides[]` (including `DeletedWithRetainedHide` tombstones) for safe restore binding.
@@ -39,11 +39,16 @@ Implement the `COHOST_BROWSER`-only single-pass streaming `.tar.gz` portable hou
 - Backup restore / import CLI implementation (future operational story outside MVP `CTR-007`).
 - Implementing the underlying sibling export projection functions (`CTR-002` in `EPC-002`, `CTR-003` in `EPC-004`, `CTR-005` in `EPC-005`, `CTR-006` in `EPC-006`); `STR-017` consumes their exact typed interfaces.
 
+## Story Dependencies
+
+`STR-003` (errors, OpenAPI manifest), `STR-004`, `STR-007` (`CTR-002` `getUserProfilesForExport`), `STR-009` (`authenticateRequest`, `authenticatePage`, `peekLruQuota`/`consumeLruQuota`), `STR-013`, `STR-014`, `STR-019` (`CTR-003`), `STR-026` (`CTR-005`), `STR-030` (`CTR-006`). This story lands after all of them.
+
 ## Target Files / Modules
 
-- `home-bar-app:src/modules/media/export-service.ts` — Concurrency lock (`max 1`), `2 / 15m` in-process bucket helper, consistent projection snapshot reader, allowlisted `data.json` builder, and single-pass streaming `.tar.gz` generator (`createPortableBackupExportStream`).
+- `home-bar-app:src/modules/media/export-service.ts` — Concurrency lock (`max 1`), consistent projection snapshot reader, allowlisted `data.json` builder, and single-pass streaming `.tar.gz` generator (`createPortableBackupExportStream`).
 - `home-bar-app:src/app/api/v1/admin/export/route.ts` — Next.js App Router `POST` handler + OpenAPI 3.1 route registration.
 - `home-bar-app:src/app/(admin)/admin/export/page.tsx` — Co-Host Backup Export admin page (`360px`+ mobile-first, private-backup warning, duplicate-click lock, error feedback).
+- `home-bar-app:src/lib/openapi/manifest.ts` — Append the export route registration.
 
 ## Implementation Details
 
@@ -54,24 +59,26 @@ Implement the `COHOST_BROWSER`-only single-pass streaming `.tar.gz` portable hou
        allowedPrincipals: ["COHOST_BROWSER"],
        hardBanReason: "ADMIN_EXPORT_REQUIRES_COHOST_BROWSER",
        isPromotionRoute: false,
+       isCoHostOnly: true,
        isCheckIn: false,
        failureMode: "api_json",
-     } as const;
+     } satisfies RoutePolicy;
      ```
    - Exact credential outcomes:
      - **Any `API Token` (`read`, `write`, or `admin`):** **`403 API_TOKEN_ACTION_FORBIDDEN`** (`details: { reason: "ADMIN_EXPORT_REQUIRES_COHOST_BROWSER" }`).
      - **Cookie CSRF `Origin`/`Referer` mismatch:** **`400 BAD_REQUEST`** (`details: { reason: "csrf_origin_mismatch" }`; never `403 FORBIDDEN_SCOPE`).
-     - **Non-allowlisted Google user (`BAR_GUEST_AUTH_*`) or `GUEST_PASS`:** **`403 FORBIDDEN_COHOST_REQUIRED`**.
+     - **Non-allowlisted Google user (including `BAR_GUEST_AUTH_LOCKED`) or `GUEST_PASS`:** **`403 FORBIDDEN_COHOST_REQUIRED`** (from `isCoHostOnly: true`).
      - **Sole `hb_display`:** auth-before-scope → `401 DISPLAY_SESSION_*` (clears `hb_display`) if invalid/revoked/`> 30d` idle, else **`403 FORBIDDEN_SCOPE`** (preserves `hb_display`, never wipes).
      - **Coexisting valid `COHOST_BROWSER` + `hb_display`:** `COHOST_BROWSER` wins (`isPromotionRoute: false`) and export succeeds.
      - **Unauthenticated or expired Co-Host session:** `401 AUTH_REQUIRED` or `401 COHOST_SESSION_EXPIRED`.
 
 2. **Rate-Limit (`<= 2 / 15 min`) & Concurrency Lock (`max 1`) Ordering (`CMP-005`, `CTR-007`):**
-   - Maintain a module-scoped in-process `exportInProgress: boolean` lock (`max 1` concurrent stream per server instance) and a per-`userProfileId` fixed/sliding-window in-process bucket (`limit: 2`, `windowSeconds: 900`, LRU-bounded `<= 10,000` keys).
+   - Maintain a module-scoped in-process `exportInProgress: boolean` lock (`max 1` concurrent stream per server instance). The `2 / 900s` quota lives only in `STR-009`'s `src/modules/access/rate-limit.ts` (`admin_export`, keyed by `userProfileId`); this story creates no bucket of its own and leaves `rateLimitBucket` unset.
    - **Exact evaluation order (after `COHOST_BROWSER` auth & CSRF pass):**
-     1. Peek caller's `2 / 15m` quota without consuming: if remaining `=== 0`, return **`429 RATE_LIMITED`** (`retryable: true`, `Retry-After: <secondsUntilReset>`, `X-RateLimit-Limit: 2`, `X-RateLimit-Remaining: 0`, `X-RateLimit-Reset: <unixSeconds>`, `details: { retryAfterSeconds, bucket: "admin_export" }`).
+     1. `peekLruQuota("admin_export", userProfileId)` (no consumption): if remaining `=== 0`, return **`429 RATE_LIMITED`** (`retryable: true`, `Retry-After: <secondsUntilReset>`, `X-RateLimit-Limit: 2`, `X-RateLimit-Remaining: 0`, `X-RateLimit-Reset: <unixSeconds>`, `details: { retryAfterSeconds, bucket: "admin_export" }`).
      2. Check `exportInProgress`: if `true`, return **`503 SERVICE_UNAVAILABLE`** (`retryable: true`, `Retry-After: 30`, `Cache-Control: no-store`, `details: { reason: "export_already_in_progress" }`) **without** consuming the caller's `2 / 15m` quota and without disturbing the active stream.
-     3. Acquire `exportInProgress = true` and consume `1` token from the caller's `2 / 15m` bucket, capturing `{ limit: 2, remaining, resetUnix }` for response headers.
+     3. Acquire `exportInProgress = true`, then `consumeLruQuota("admin_export", userProfileId)`, capturing `{ limit: 2, remaining, resetUnix }` for response headers. Steps 1–3 run synchronously with no `await` between them.
+   - **Failed exports consume quota (intentional).** A DB snapshot failure or mid-stream abort after step 3 is not refunded, so a failing export cannot be retried without limit to amplify DB and R2 load. Two failures lock that Co-Host out for up to `15 minutes`.
    - Always release `exportInProgress = false` in a `finally` block upon stream completion, mid-stream error, DB pre-stream error, or `req.signal` client abort.
 
 3. **Consistent Snapshot & Strict Allowlisted `data.json` Schema (`CTR-007`, `NFR-001`, `NFR-004`):**
@@ -124,14 +131,15 @@ Implement the `COHOST_BROWSER`-only single-pass streaming `.tar.gz` portable hou
      - If `req.signal` aborts mid-stream: destroy active R2 stream, `pack`, and `gzip` immediately and release `exportInProgress = false`.
 
 5. **OpenAPI 3.1 Registration & Folded Co-Host Export UI (`src/app/(admin)/admin/export/page.tsx`):**
-   - Register `POST /api/v1/admin/export` in `home-bar-app:src/lib/openapi/registry.ts` with `application/gzip` `200` response, `COHOST_BROWSER`-only security annotation, `API Token` hard-ban note, and `400`/`401`/`403`/`429`/`503` envelopes.
-   - Server-render `src/app/(admin)/admin/export/page.tsx` behind Co-Host admin layout guard (`360px`+ responsive, zero horizontal scroll per `NFR-002`) with a focused client action component:
+   - Register `POST /api/v1/admin/export` with `STR-003`'s registry and append it to `home-bar-app:src/lib/openapi/manifest.ts` with `application/gzip` `200` response, `COHOST_BROWSER`-only security annotation, `API Token` hard-ban note, and `400`/`401`/`403`/`429`/`503` envelopes.
+   - Server-render `src/app/(admin)/admin/export/page.tsx` (no admin layout guard; the page itself calls `STR-009`'s `authenticatePage({ allowedPrincipals: ["COHOST_BROWSER"], isPromotionRoute: false, isCoHostOnly: true, failureMode: "html_gate_redirect" } satisfies RoutePolicy)` and never sets cookies during render), `360px`+ responsive with zero horizontal scroll (`NFR-002`), with a focused client action component:
      - **Private Backup Warning Callout (`NFR-004`, `ADR-001` §6):** Prominently states what is included (Cocktails, recipes, inventory, Promotion Mode settings, Reviews + retained hides, reviewer display names, and Home Bar-held photo/avatar copies), what is excluded (0 email addresses, House Codes, OAuth tokens, sessions, or API Tokens), and instructs the Co-Host to store the `.tar.gz` privately (never in public buckets or Git; encrypt if uploading to cloud storage).
      - **Export Action & Duplicate-Click Lock:** Button `"Download Portable Backup (.tar.gz)"` submits `fetch("/api/v1/admin/export", { method: "POST", credentials: "same-origin" })`, immediately sets `isExporting = true` (`disabled` button + accessible live status `"Preparing and streaming backup..."`) until download completes or fails.
      - **Download & Error Handling:** On `200 OK`, reads filename from `Content-Disposition` (fallback `home-bar-backup.tar.gz`), creates an ephemeral `Blob` download link, clicks it, and revokes the `ObjectURL` immediately. On `429 RATE_LIMITED`, displays retryable notice with `Retry-After` seconds; on `503 SERVICE_UNAVAILABLE`, displays retryable notice (`"Another backup export is currently running. Retry in 30 seconds."`); on network/stream failure, displays a non-destructive retryable error banner without leaving the button stuck disabled.
 
 ## Acceptance Criteria
 
+- [ ] A failed export (DB snapshot or mid-stream) still counts against the `2 / 15m` quota; a `503` lock rejection does not. A locked guest receives `403 FORBIDDEN_COHOST_REQUIRED`.
 - [ ] `POST /api/v1/admin/export` succeeds (`200 OK`, `Content-Type: application/gzip`, `Cache-Control: no-store`, `Vary: Cookie`, `X-RateLimit-*`) strictly for `COHOST_BROWSER` (including when `hb_display` coexists), streaming a valid `.tar.gz` archive.
 - [ ] Extracted archive contains entries in exact order: `data.json`, `media/cocktails/...`, `media/avatars/...`, and `manifest.json` as the **final** entry with `schemaVersion: "home-bar-export/v1"`, exact entity counts, and SHA-256 checksums matching every extracted file byte-for-byte.
 - [ ] `data.json` preserves `userProfiles[].googleSub` and all `reviews[]` + `reviewHides[]` (including `DeletedWithRetainedHide` tombstones) while containing **0** occurrences of email addresses (`verifiedEmail`), House Code secrets, OAuth tokens, session records, Pairing Codes, Display Sessions, API Token secrets/hashes, or `hiddenByApiTokenId`.
@@ -156,4 +164,4 @@ Implement the `COHOST_BROWSER`-only single-pass streaming `.tar.gz` portable hou
 
 ## Verification
 
-- Verified by `VER-003` (`home-bar-app:tests/media/portable-export.test.ts` Cases `T22`–`T25`, and `home-bar-app:tests/media/export-ui.spec.ts` Case `T26`) executed via `npm run test -- tests/media/portable-export.test.ts` and `npx playwright test tests/media/export-ui.spec.ts` in `home-bar-app`.
+- Verified by `VER-003` (`home-bar-app:tests/media/portable-export.integration.test.ts` Cases `T22`–`T25`, and `home-bar-app:tests/media/export-ui.e2e.spec.ts` Case `T26`) executed via `DATABASE_URL="$TEST_DATABASE_URL" npm run test:integration -- tests/media/portable-export.integration.test.ts` and `DATABASE_URL="$TEST_DATABASE_URL" npx playwright test --project=mobile-360 tests/media/export-ui.e2e.spec.ts` in `home-bar-app` (full test env vars in `VER-003`).

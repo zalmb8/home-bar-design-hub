@@ -3,10 +3,10 @@ id: REV-012
 type: rev
 title: "Review Execution Catalog, Inventory, and Reviews Specs Pass 1"
 altitude: execution
-status: open # open | resolved
-verdict: changes_requested # approved | changes_requested | blocked
+status: resolved
+verdict: changes_requested
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 links:
   affects: [EPC-004, EPC-005, VER-004, VER-005, STR-018, STR-019, STR-020, STR-021, STR-022, STR-023, STR-024, STR-025, STR-026, STR-027, STR-028, STR-029] # Target design entity under review
   # informed_by: [SPK-001, ASM-001, QST-001, ADR-001]
@@ -94,25 +94,25 @@ The specs are not ready to execute. The Playwright gates in both harnesses selec
 ## Resolution Log
 | Finding | Status | Notes / Linked QST or ADR |
 | :--- | :--- | :--- |
-| B1 | Open | `VER-004`, `VER-005`, `EPC-005`, `STR-023`, `STR-024`, `STR-029`; may also touch `STR-001`. |
-| G1 | Open | `STR-028`, `STR-027`, `VER-005` |
-| G2 | Open | `STR-021`, `STR-027`, `VER-004`, `VER-005` |
-| G3 | Open | `STR-027`, `STR-028`; `STR-007` if its helpers gain an executor parameter. |
-| G4 | Open | `STR-023`, `STR-029` |
-| G5 | Open | `EPC-004`, `STR-021`, `STR-023` |
-| G6 | Open | `STR-021`, `STR-022`, `STR-027`, `STR-028`; needs a matching change in `STR-009`. |
-| G7 | Open | `STR-023`, `STR-024`, `STR-029`, `VER-004`; needs a matching change in `STR-009`. |
-| G8 | Open | `STR-019`, `STR-020`, `STR-023`, `STR-024` |
-| G9 | Open | `STR-023`, `STR-024`, `VER-004` |
-| G10 | Open | `STR-020`, `STR-023`, `STR-024`; the logout control may belong to `STR-012`. |
-| G11 | Open | `VER-004`, `VER-005` |
-| G12 | Open | `VER-004` |
-| G13 | Open | `VER-004` |
-| S1 | Open | `STR-018`, `VER-004` |
-| S2 | Open | `VER-004` |
-| S3 | Open | `VER-004` |
-| S4 | Open | `STR-028` |
-| S5 | Open | `STR-020`, `STR-021`, `STR-028` |
-| S6 | Open | `STR-020`, `STR-021` |
-| REV-009 D1 | Open | Catalog, Inventory and Reviews scope only. Every component, migration, route and UI module maps to a concrete `home-bar-app:<path>`, but page ownership and story order are unresolved (`G4`, `G5`). |
-| REV-009 D4 | Open | Cases exist for Hero auto-promotion, last-bottle revert, `expectedReviewCount`, and retained hides across edit, self-delete/resubmit, inspection and clearance. Not yet proven: `360px` and LCP (`B1`), brand search on PostgreSQL (`G12`), and bulk-purge concurrency (`G1`). `G11` and `G13` also affect the harnesses. |
+| B1 | Fixed | Renamed Playwright suites to `catalog-ui.e2e.spec.ts` / `reviews-ui.e2e.spec.ts`, passed `--project=mobile-360`, and configured production standalone `webServer` against `postgres_test`. |
+| G1 | Fixed | Added fixed-order per-author advisory lock (`lockAuthorReviews` before `lockReviewPair`) across `STR-027`/`STR-028` and added concurrent bulk-purge race test to `VER-005`. |
+| G2 | Fixed | Mapped `23503` FK race errors by constraint name in `STR-021` (`422`) and `STR-027` (`401 GOOGLE_AUTH_REQUIRED`) + race tests in `VER-004`/`VER-005`. |
+| G3 | Fixed | Passed `tx` into `getCocktailSummary`/`getCocktailSummaries` and `getUserProfilePublic`/`getUserProfilesPublic` across `STR-007`/`STR-019`/`STR-027`/`STR-028`. |
+| G4 | Fixed | Standardized `<CocktailReviewsSection initialReviewsPage viewerMode />` with `limit = 50` and offset from `items.length`, wired solely by `STR-029` into `STR-023`'s placeholder slot. |
+| G5 | Fixed | Broke `STR-023`↔`STR-029` cycle via placeholder slot, ordered `STR-021` after `STR-020`, and listed `STR-013` prerequisite. |
+| G6 | Fixed | Aligned `auth.rateLimitHeaders`, `auth.setCookieHeaders`, `hardBanReason`, and `withIdempotencyKey`/`lookupIdempotencyKey` (zero open DB tx during `STR-022` `sharp`/R2 upload). |
+| G7 | Fixed | Adopted `STR-009` `authenticatePage` in `STR-023`/`STR-024`/`STR-029` and updated `VER-004` `T27` for `307`/`303` redirect with zero Cocktail HTML. |
+| G8 | Fixed | Standardized `cocktailMatchesBottleFilterSql`, published `getCocktailDetail` signature (`CocktailDetail \| null`), and removed `affectedMakeableCocktailCount` from `STR-024`'s bottle-delete toast. |
+| G9 | Fixed | Added server-backed pagination/search for `> 50` Cocktails and `> 100` ingredients in `STR-023`/`STR-024` + `VER-004` coverage. |
+| G10 | Fixed | Added `getCatalogFilterFacets()` in `STR-020` and wired `STR-024` `clearAllCatalogDrafts()` into `STR-012` `AppHeader.tsx` (which also clears `hb_draft:*` directly). |
+| G11 | Fixed | Updated `VER-004` and `VER-005` to start `postgres_test` (`--wait`) with explicit `DATABASE_URL="$TEST_DATABASE_URL"`. |
+| G12 | Fixed | Repeated `VER-004` `T6`–`T9` brand-search truth table through real HTTP routes against PostgreSQL in `read-routes.integration.test.ts`. |
+| G13 | Fixed | Added paused-upload out-of-tx concurrency proof and `DELETE /api/v1/cocktails/{id}` `503` Review-count failure test to `VER-004`. |
+| S1 | Fixed | Replaced hardcoded migration number with merge-order Drizzle Kit naming + hand-written SQL notes in `STR-018`/`VER-004`. |
+| S2 | Fixed | Added truly concurrent Review insert vs `FOR UPDATE` Cocktail delete + Promotion override cascade assertion in `VER-004` `T17`. |
+| S3 | Fixed | Clarified `VER-004` `T28` 4G LCP cache state (cold HTML, warm static assets, uncached Hero `thumb`, median of 3 runs `< 2.0s`). |
+| S4 | Fixed | Added batch `getCocktailSummaries(cocktailIds, tx)` in `STR-019` consumed by `STR-028` moderation queue. |
+| S5 | Deferred | Optional story splits deferred to avoid churning pre-scaffolded IDs; existing stories stay cleanly scoped by domain module. |
+| S6 | Fixed | Specified `q` + `brand` `matchedBottles[]` semantics in `STR-020` and `0.001..9999.999` `quantity` bounds (`422`) in `STR-021`. |
+| REV-009 D1 | Fixed | Verified for re-audit in consolidated Pass 2 review (`REV-013`). |
+| REV-009 D4 | Fixed | Verified for re-audit in consolidated Pass 2 review (`REV-013`). |

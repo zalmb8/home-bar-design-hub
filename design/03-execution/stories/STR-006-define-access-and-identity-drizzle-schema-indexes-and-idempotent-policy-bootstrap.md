@@ -17,8 +17,10 @@ links:
 
 # STR-006: Define Access and Identity Drizzle Schema, Indexes, and Idempotent Policy Bootstrap
 
+The bootstrap and reconciliation routines named in the title are implemented in `STR-007`, because they depend on its cryptography. This story lands the schema they write to and the shared access types. Prerequisites: `STR-002`, `STR-003`.
+
 ## Goal
-Define the Drizzle ORM PostgreSQL 16 schema and initial SQL migration for all 8 `DOM-001` and `DOM-002` tables with exact UUIDv7 primary keys, foreign-key referential actions, `CHECK` constraints, and indexes, and implement the idempotent container-startup/post-restore `GuestAccessPolicy` CSPRNG bootstrap and `API_TOKEN_GENERATION` reconciliation routines.
+Define the Drizzle ORM PostgreSQL 16 schema and initial SQL migration for all 8 `DOM-001` and `DOM-002` tables with exact UUIDv7 primary keys, foreign-key referential actions, `CHECK` constraints, and indexes, and define the shared `src/modules/access/types.ts` contract.
 
 ## Scope
 **In Scope:**
@@ -26,19 +28,22 @@ Define the Drizzle ORM PostgreSQL 16 schema and initial SQL migration for all 8 
 - Drizzle table definitions (`pgTable`) and typed row/insert exports for all 8 `CMP-001` tables in `home-bar-app:src/db/schema/access.ts`: `user_profiles`, `user_sessions`, `guest_access_policy`, `promotion_display_sessions`, `display_pairing_codes`, `api_tokens`, `rate_limit_buckets`, and `idempotency_keys`.
 - Custom Drizzle `bytea` column helper (`Buffer` <-> PostgreSQL `bytea`) for fixed-length 32-byte SHA-256 digests, 12-byte AES-GCM nonces, and AEAD ciphertexts.
 - Versioned Drizzle Kit SQL migration under `home-bar-app:drizzle/` creating all 8 tables, `CHECK` constraints, unique indexes, composite primary key on `idempotency_keys`, and sort/reconciliation indexes.
-- Idempotent `bootstrapGuestAccessPolicy(db)` and `reconcileApiTokenGeneration(db)` functions in `home-bar-app:src/modules/access/bootstrap.ts`, designed to be invoked from `home-bar-app:src/instrumentation.ts` on container boot and post-restore initialization.
+- `src/modules/access/types.ts`: `PrincipalType`, `ApiTokenScope`, `AuthContext`, `RoutePolicy`, `AuthResult`, consumed by `CMP-001`–`CMP-005`.
+- The `access` export line in `src/db/schema/index.ts`.
 
 **Out of Scope:**
 
-- Drizzle pool configuration (`src/db/index.ts`), `src/env.ts`, and `src/instrumentation.ts` host wiring (owned by `EPC-001` / `STR-002`, which imports and invokes `bootstrapGuestAccessPolicy` and `reconcileApiTokenGeneration`).
-- HKDF-SHA256, AES-256-GCM, and Argon2id/`scrypt` implementations (owned by `STR-007`; `bootstrap.ts` calls `STR-007` cryptographic helpers via clean function imports or accepts an injected crypto helper for unit testing).
+- Drizzle pool configuration, `src/env.ts`, and the `src/instrumentation.ts` hook registry (`STR-002`).
+- `src/modules/access/bootstrap.ts` and its startup hook registration (`STR-007`).
+- HKDF-SHA256, AES-256-GCM, and Argon2id/`scrypt` implementations (`STR-007`).
 - Catalog, Reviews, Promotion, and `media_deletion_outbox` schemas (owned by `EPC-001`, `EPC-004`–`EPC-006`).
 - Emergency revocation CLI scripts (`scripts/homebar-cli.ts`, owned by `EPC-001` / `STR-005`).
 
 ## Target Files / Modules
-- `home-bar-app:src/db/schema/access.ts` — Drizzle PostgreSQL 16 schema for all 8 `DOM-001` & `DOM-002` tables, custom `bytea` type, constraints, and indexes (re-exported by `home-bar-app:src/db/schema/index.ts`).
-- `home-bar-app:drizzle/0001_access_identity_schema.sql` *(or next Drizzle Kit migration sequence)* — Versioned SQL migration generated from `src/db/schema/access.ts`.
-- `home-bar-app:src/modules/access/bootstrap.ts` — Idempotent `GuestAccessPolicy` CSPRNG `XXXX-XXXX` bootstrap (`INSERT ... ON CONFLICT (id) DO NOTHING`) and `API_TOKEN_GENERATION` startup reconciliation (`revoked_reason = 'deployment_kill_switch'`).
+- `home-bar-app:src/db/schema/access.ts` — Drizzle PostgreSQL 16 schema for all 8 `DOM-001` & `DOM-002` tables, custom `bytea` type, constraints, and indexes.
+- `home-bar-app:src/db/schema/index.ts` — adds the `access` export.
+- `home-bar-app:drizzle/<next>_access_identity_schema.sql` — migration generated from `src/db/schema/access.ts` under Drizzle Kit's next sequential name at merge time (regenerate if another migration merges first). Hand-written SQL is needed only if Drizzle Kit cannot express a partial index or `CHECK` below.
+- `home-bar-app:src/modules/access/types.ts` — shared access types (no runtime imports).
 
 ## Implementation Details
 1. **Custom `bytea` Column Type & UUIDv7 Convention (`ADR-004`):**
@@ -132,36 +137,61 @@ Define the Drizzle ORM PostgreSQL 16 schema and initial SQL migration for all 8 
      - `created_at`: `timestamp("created_at", { withTimezone: true }).notNull().defaultNow()`
      - `expires_at`: `timestamp("expires_at", { withTimezone: true }).notNull()`
      - Index: `idx_idempotency_keys_expires_at` on `(expires_at)` for opportunistic pruning.
-4. **Idempotent `GuestAccessPolicy` Startup & Post-Restore Bootstrap (`src/modules/access/bootstrap.ts`):**
-   - Export `bootstrapGuestAccessPolicy(db: DbExecutor, now?: Date): Promise<{ bootstrapped: boolean; accessEpoch: number }>`:
-     - Generates a fresh CSPRNG 8-character unambiguous House Code formatted `XXXX-XXXX` using the 32-character alphabet `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (strictly excluding `0`, `O`, `1`, `I`, `L` — 40 bits entropy) via `crypto.ts`.
-     - Computes `houseCodeHash` (salted Argon2id/`scrypt` over the canonicalized code) and `{ ciphertext, nonce }` (AES-256-GCM using HKDF `house-code-aead` subkey).
-     - Executes an atomic `INSERT INTO guest_access_policy (id, access_epoch, house_code_hash, house_code_ciphertext, house_code_nonce, rotated_at, rotated_by_actor_type, rotated_by_actor_id, rotated_by_label) VALUES (1, 1, ..., now, 'bootstrap', NULL, 'System Bootstrap') ON CONFLICT (id) DO NOTHING RETURNING access_epoch`.
-     - If a row was inserted, log a structured info event `{ event: "guest_access_policy_bootstrapped", accessEpoch: 1 }` (**NEVER** logging the generated House Code plaintext, hash, or ciphertext).
-     - If conflict occurred (row `id = 1` already exists), read and return `{ bootstrapped: false, accessEpoch }` without modifying the existing House Code or `access_epoch`.
-5. **`API_TOKEN_GENERATION` Startup Reconciliation (`src/modules/access/bootstrap.ts`):**
-   - Export `reconcileApiTokenGeneration(db: DbExecutor, currentGeneration: string, now?: Date): Promise<{ revokedCount: number }>`:
-     - Executes `UPDATE api_tokens SET revoked_at = COALESCE(revoked_at, $now), revoked_reason = 'deployment_kill_switch' WHERE revoked_at IS NULL AND deployment_gen <> $currentGeneration RETURNING id`.
-     - Logs structured info `{ event: "api_token_generation_reconciled", revokedCount }` (zero token hashes or prefixes).
-     - Also export `runAccessStartupBootstrap(db: DbExecutor)` orchestrating `bootstrapGuestAccessPolicy(db)` followed by `reconcileApiTokenGeneration(db, env.API_TOKEN_GENERATION)`.
+4. **Shared Access Types (`src/modules/access/types.ts`):**
+   ```ts
+   import type { ApiErrorCode } from "@/lib/http/errors";
+
+   export type PrincipalType =
+     | "ANONYMOUS" | "GUEST_PASS" | "BAR_GUEST_AUTH_UNLOCKED" | "BAR_GUEST_AUTH_LOCKED"
+     | "COHOST_BROWSER" | "DISPLAY_SESSION" | "API_TOKEN";
+   export type ApiTokenScope = "read" | "write" | "admin";
+
+   export interface AuthContext {
+     principalType: PrincipalType;
+     userProfileId: string | null;
+     userSessionId: string | null;
+     displayName: string | null;          // API_TOKEN: the token's label
+     isCoHost: boolean;
+     hasGuestAccess: boolean;
+     guestPassEpoch: number | null;
+     guestPassExpiresAt: string | null;   // YYYY-MM-DDTHH:MM:SSZ
+     displaySessionId: string | null;
+     apiTokenId: string | null;
+     apiTokenScope: ApiTokenScope | null;
+     requestId: string;
+     setCookieHeaders: string[];          // handlers append every entry to the response
+     rateLimitHeaders: Record<string, string>;
+   }
+
+   export interface RoutePolicy {
+     allowedPrincipals: readonly PrincipalType[];
+     requiredApiTokenScope?: ApiTokenScope;
+     hardBanReason?: string;
+     isPromotionRoute: boolean;
+     isCoHostOnly?: boolean;
+     rateLimitBucket?: "api_read" | "api_mutation" | "photo_upload" | "promotion_checkin" | "pairing_claim";
+     isCheckIn?: boolean;
+     failureMode: "api_json" | "html_gate_redirect" | "promotion_pairing_screen";
+   }
+
+   export type AuthResult =
+     | { ok: true; auth: AuthContext }
+     | { ok: false; code: ApiErrorCode; response: Response; setCookieHeaders: string[] };
+   ```
+   Every route policy constant is written `{ ... } satisfies RoutePolicy`, so an unknown field fails typecheck.
 
 ## Acceptance Criteria
 - [ ] `drizzle-kit migrate` applies cleanly against a fresh PostgreSQL 16 database and creates all 8 tables with every column, `CHECK` constraint, `ON DELETE CASCADE` (`user_sessions.user_profile_id`), `ON DELETE SET NULL` (`api_tokens.created_by_user_id`, `display_pairing_codes.display_session_id`), unique index, composite PK, and sort index specified above.
 - [ ] `guest_access_policy` rejects any attempt to insert `id != 1` or `access_epoch < 1` at the database constraint layer.
 - [ ] `promotion_display_sessions.last_check_in_at` allows `NULL` on insert and has no non-null default.
 - [ ] Deleting a `user_profiles` row cascades to `user_sessions` and sets `api_tokens.created_by_user_id = NULL` while preserving `api_tokens.created_by_display_name`.
-- [ ] Calling `bootstrapGuestAccessPolicy(db)` on an empty `guest_access_policy` table seeds `id = 1`, `access_epoch = 1`, `rotated_by_actor_type = 'bootstrap'`, `rotated_by_label = 'System Bootstrap'`, and a valid `XXXX-XXXX` code drawn strictly from the 32-char unambiguous alphabet; calling it concurrently or a second time is a no-op that preserves the existing code and `access_epoch`.
-- [ ] Calling `reconcileApiTokenGeneration(db, "2")` marks all unrevoked `api_tokens` rows with `deployment_gen != '2'` (including already-expired rows) with `revoked_at = now` and `revoked_reason = 'deployment_kill_switch'`, while leaving rows with `deployment_gen = '2'` or already-revoked rows untouched.
-- [ ] Neither bootstrap nor reconciliation logs any plaintext House Code, hash, ciphertext, or token secret.
+- [ ] `types.ts` compiles with exactly the fields above, and `src/db/schema/index.ts` exports the `access` tables.
 
 ## Edge Cases & Error Handling
 | Scenario | Expected Behavior / Status Code |
 | :--- | :--- |
-| Concurrent container replicas call `bootstrapGuestAccessPolicy` simultaneously after fresh deploy or backup restore | `ON CONFLICT (id) DO NOTHING` guarantees exactly one singleton row `id = 1` with `access_epoch = 1` and zero unhandled unique-violation errors. |
-| `bootstrapGuestAccessPolicy` runs when `APP_SIGNING_SECRET` is missing or `< 32` bytes | Fails fast during startup validation (`src/env.ts` / HKDF derivation) with diagnostic error omitting secret values so deployment aborts cleanly (`CMP-001` Failure Modes). |
-| `reconcileApiTokenGeneration` hits a transient PostgreSQL timeout on startup | Logs structured error and allows startup retry or fails boot per `instrumentation.ts`; per-request `deployment_gen == env.API_TOKEN_GENERATION` enforcement in `STR-009` still rejects `100%` of stale tokens (`0` accepted). |
 | `avatar_hash16` insert receives uppercase hex or wrong length (e.g., 15 chars) | Rejected by PostgreSQL `CHECK (avatar_hash16 IS NULL OR avatar_hash16 ~ '^[0-9a-f]{16}$')` constraint. |
 | `token_hash` or `handoff_nonce` has wrong byte length | Rejected by PostgreSQL `octet_length(...)` `CHECK` constraint (`32` bytes for hashes, `12` bytes for GCM nonces). |
 
 ## Verification
-- Verified by `VER-002` cases `T1` (migration + DB constraint enforcement + `ON DELETE CASCADE`/`SET NULL`), `T2` (idempotent CSPRNG `XXXX-XXXX` bootstrap on empty/post-restore DB & concurrency safety), and `T3` (`API_TOKEN_GENERATION` startup reconciliation marking prior-generation rows `deployment_kill_switch`).
+- Verified by `VER-002` case `T1` (migration, constraints, and `ON DELETE CASCADE`/`SET NULL`).

@@ -40,6 +40,10 @@ Build the mobile-first (`360px`+) Co-Host Promotion Mode Settings & Zero-Token D
 - Paired Display approval/revocation UI (`/admin/displays`, owned by `CMP-001` in `STR-012`).
 - Calling `GET /api/v1/promotion/deck` or rendering any scannable Rolling QR Token on `/admin/promotion` (`NFR-001`).
 
+## Story Dependencies
+
+`STR-009` (`authenticatePage`), `STR-016` (gated media URLs), `STR-020` (`GET /api/v1/cocktails`), `STR-031` (settings and preview routes).
+
 ## Target Files / Modules
 
 - `home-bar-app:src/app/(admin)/admin/promotion/page.tsx` — Co-Host-only (`COHOST_BROWSER`, `isPromotionRoute: false`) Server Component page shell.
@@ -50,7 +54,7 @@ Build the mobile-first (`360px`+) Co-Host Promotion Mode Settings & Zero-Token D
 
 1. **Server Auth Guard & `360px`+ Responsive Shell (`src/app/(admin)/admin/promotion/page.tsx`, `NFR-001`, `NFR-002`):**
    - Export `dynamic = "force-dynamic"` and `metadata = { title: "Promotion Mode Settings — Home Bar Admin", robots: { index: false, follow: false } }`.
-   - Call `authenticateRequest(req, { allowedPrincipals: ["COHOST_BROWSER"], isPromotionRoute: false, isCoHostOnly: true, isCheckIn: false, failureMode: "html_gate_redirect" })`.
+   - Call `STR-009`'s `authenticatePage({ allowedPrincipals: ["COHOST_BROWSER"], isPromotionRoute: false, isCoHostOnly: true, isCheckIn: false, failureMode: "html_gate_redirect" } satisfies RoutePolicy)`. The page never emits `Set-Cookie` during render.
    - Because `isPromotionRoute: false`, a Co-Host who has also paired their own browser as a Promotion Display (`hb_display`) still accesses `/admin/promotion` without interruption (`REV-009 [G1]`). Non-Co-Host browsers receive `403`/redirect without any settings or catalog data serialized.
    - Mobile-first `360px`+ Tailwind layout (`document.documentElement.scrollWidth <= 360`, `>= 44px` touch targets on all toggles, inputs, and reorder buttons; stacked vertical layout on mobile transitioning to a 2-column settings + sticky preview layout on `lg:`+ screens).
    - Include a secondary link to `/admin/displays` (*"Manage Paired Displays"*) for quick navigation to display pairing and revocation (`STR-012`).

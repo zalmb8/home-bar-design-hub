@@ -45,7 +45,7 @@ Implement the transactional Co-Host and `admin`-`API Token` moderation domain se
 
 ## Target Files / Modules
 
-- `home-bar-app:src/modules/reviews/moderation-service.ts` — Transactional moderation queries and mutations reusing `normalizePlainText` and `lockReviewPair` from `STR-027` (`review-service.ts`), `getAggregateRatings` / `halfStarsToRating` / `buildGatedAvatarUrl` from `STR-026` (`projections.ts`), `CTR-002` (`getUserProfilePublic`, `getUserProfilesPublic`, `isAllowlistedCoHost`), and `CTR-003` (`getCocktailSummary`).
+- `home-bar-app:src/modules/reviews/moderation-service.ts` — Transactional moderation queries and mutations reusing `normalizePlainText`, `lockAuthorReviews`, and `lockReviewPair` from `STR-027` (`review-service.ts`), `getAggregateRatings` / `halfStarsToRating` / `buildGatedAvatarUrl` from `STR-026` (`projections.ts`), `CTR-002` (`getUserProfilePublic`, `getUserProfilesPublic`, `isAllowlistedCoHost`), and `CTR-003` (`getCocktailSummary`, `getCocktailSummaries`).
 - `home-bar-app:src/app/api/v1/moderation/reviews/route.ts` — `GET /api/v1/moderation/reviews` + OpenAPI registration.
 - `home-bar-app:src/app/api/v1/moderation/hides/route.ts` — `GET /api/v1/moderation/hides` + OpenAPI registration.
 - `home-bar-app:src/app/api/v1/moderation/hides/[hideId]/route.ts` — `DELETE /api/v1/moderation/hides/{hideId}` + OpenAPI registration.
@@ -53,6 +53,7 @@ Implement the transactional Co-Host and `admin`-`API Token` moderation domain se
 - `home-bar-app:src/app/api/v1/reviews/[reviewId]/unhide/route.ts` — `POST /api/v1/reviews/{reviewId}/unhide` + OpenAPI registration.
 - `home-bar-app:src/app/api/v1/reviews/[reviewId]/route.ts` — `DELETE /api/v1/reviews/{reviewId}` + OpenAPI registration.
 - `home-bar-app:src/app/api/v1/moderation/users/[userId]/reviews/route.ts` — `DELETE /api/v1/moderation/users/{userId}/reviews?confirm=true` + OpenAPI registration.
+- `home-bar-app:src/lib/openapi/manifest.ts` — Appends the seven moderation route registrations.
 
 ## Implementation Details
 
@@ -67,7 +68,7 @@ Implement the transactional Co-Host and `admin`-`API Token` moderation domain se
        isCheckIn: false,
        rateLimitBucket: "api_read",
        failureMode: "api_json",
-     } as const;
+     } satisfies RoutePolicy;
 
      const MODERATION_MUTATION_POLICY = {
        allowedPrincipals: ["COHOST_BROWSER", "API_TOKEN"],
@@ -77,15 +78,15 @@ Implement the transactional Co-Host and `admin`-`API Token` moderation domain se
        isCheckIn: false,
        rateLimitBucket: "api_mutation",
        failureMode: "api_json",
-     } as const;
+     } satisfies RoutePolicy;
      ```
    - **Mandatory Non-Oracle Outcomes:**
-     - **Every non-Co-Host browser caller** (`GUEST_PASS`, `BAR_GUEST_AUTH_UNLOCKED`—including the Review's own author calling `DELETE /api/v1/reviews/{reviewId}`—or a user removed from `COHOST_ALLOWLIST`) receives **`403 FORBIDDEN_COHOST_REQUIRED`** uniformly before any database lookup (eliminating hidden-review existence/ownership oracles; authors must use `DELETE .../reviews/me`).
+     - **Every non-Co-Host browser caller** (`GUEST_PASS`, `BAR_GUEST_AUTH_UNLOCKED`, `BAR_GUEST_AUTH_LOCKED`—including the Review's own author calling `DELETE /api/v1/reviews/{reviewId}`—or a user removed from `COHOST_ALLOWLIST`) receives **`403 FORBIDDEN_COHOST_REQUIRED`** uniformly before any database lookup (eliminating hidden-review existence/ownership oracles; authors must use `DELETE .../reviews/me`).
      - **Expired/revoked `hb_identity` without valid Co-Host session:** `401 COHOST_SESSION_EXPIRED` (clearing stale `hb_identity`).
      - **`API_TOKEN` with `read` or `write` scope:** `403 API_TOKEN_INSUFFICIENT_SCOPE` (`details: { requiredScope: "admin", actualScope }`).
      - **Sole `hb_display`:** `401 DISPLAY_SESSION_*` (clearing `hb_display`) if invalid/revoked/`> 30d` idle, else `403 FORBIDDEN_SCOPE` (preserving `hb_display`).
      - **Cookie-authenticated `POST`/`DELETE` CSRF mismatch:** `400 BAD_REQUEST` (`details: { reason: "csrf_origin_mismatch" }`, never `403 FORBIDDEN_SCOPE`).
-   - Emit `buildApiJsonHeaders(requestId, auth.rateLimit)` (`Cache-Control: no-store`, `Vary: Authorization, Cookie`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id`, plus `X-RateLimit-*` on `API_TOKEN` `2xx`) and any `auth.setCookieHeaders`.
+   - Emit `buildApiJsonHeaders(requestId, auth.rateLimitHeaders)` (`Cache-Control: no-store`, `Vary: Authorization, Cookie`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id`, plus `X-RateLimit-*` on `API_TOKEN` `2xx`) and any `auth.setCookieHeaders`. Every `422` uses `details.fields` entries shaped `{ field, code, message }`.
 2. **`GET /api/v1/moderation/reviews` (`listModerationReviews`):**
    - Query validation (strict `422 VALIDATION_ERROR` on invalid query params per `CTR-005`):
      - `cocktailId`: optional UUID string (malformed UUID → `422 VALIDATION_ERROR`).
@@ -94,7 +95,7 @@ Implement the transactional Co-Host and `admin`-`API Token` moderation domain se
      - `limit`: `1..100` (default `50`), `offset`: `>= 0` (default `0`) via `parsePaginationParams`.
      - `sort`: allowlist `["-updatedAt", "updatedAt", "-createdAt", "createdAt", "-rating", "rating"]`, default `"-updatedAt"`, **always** appending secondary tie-breaker **`id ASC`** (`ORDER BY <col> <dir>, reviews.id ASC`).
    - Left-join `reviews` with `review_hides` on `(reviews.cocktail_id = review_hides.cocktail_id AND reviews.author_user_id = review_hides.author_user_id)`.
-   - Hydrate distinct authors via `getUserProfilesPublic` (`CTR-002`) and distinct Cocktail names via `getCocktailSummary` (`CTR-003`).
+   - Hydrate distinct authors via `getUserProfilesPublic` (`CTR-002`) and distinct Cocktail names with one `getCocktailSummaries(cocktailIds)` call (`CTR-003`, `STR-019`; no per-Cocktail `N+1`).
    - Serialize each item matching `CTR-005` verbatim:
      - When `visibility === "visible"`: `moderation: null` explicitly.
      - When `visibility === "hidden"`: `moderation: { hiddenAt, hiddenByActorType, reason }` (`hiddenByActorType: "cohost" | "api_token"`, `reason: string | null`; NEVER exposing `hidden_by_api_token_id` or emails).
@@ -107,7 +108,7 @@ Implement the transactional Co-Host and `admin`-`API Token` moderation domain se
      - `limit`: `1..100` (default `50`), `offset`: `>= 0` (default `0`).
      - `sort`: allowlist `["-hiddenAt", "hiddenAt"]`, default `"-hiddenAt"`, appending deterministic **`id ASC`** tie-breaker (`idx_review_hides_hidden_at`).
    - Left-join `review_hides` with `reviews` on `(review_hides.cocktail_id = reviews.cocktail_id AND review_hides.author_user_id = reviews.author_user_id)`. When `orphanedOnly === true`, filter `WHERE reviews.id IS NULL` (returning only `DeletedWithRetainedHide` tombstones).
-   - Hydrate `authorDisplayName` via `getUserProfilesPublic` (`CTR-002`) and `cocktailName` via `getCocktailSummary` (`CTR-003`).
+   - Hydrate `authorDisplayName` via `getUserProfilesPublic` (`CTR-002`) and `cocktailName` via one batched `getCocktailSummaries(cocktailIds)` call (`CTR-003`).
    - Return `200 OK` `{ items, pagination }` where each item is `{ id, cocktailId, cocktailName, authorUserId, authorDisplayName, hasActiveReview: reviewId !== null, reviewId: reviewId ?? null, hiddenAt, hiddenByActorType, reason }`.
 4. **`POST /api/v1/reviews/[reviewId]/hide` (`moderateHideReview`):**
    - Path param `reviewId`: malformed UUID → `400 BAD_REQUEST`.
@@ -120,7 +121,7 @@ Implement the transactional Co-Host and `admin`-`API Token` moderation domain se
        - Any other type for `reason` (number/object/array/boolean) → `422 VALIDATION_ERROR`.
    - **Atomic Transaction:**
      1. Look up `reviews` by `id = $reviewId` (`404 NOT_FOUND` if absent) to obtain `(cocktailId, authorUserId)`.
-     2. `await lockReviewPair(tx, cocktailId, authorUserId)` and re-fetch `reviews` by `id` (`404` if concurrently deleted).
+     2. `await lockAuthorReviews(tx, authorUserId, "shared")`, then `await lockReviewPair(tx, cocktailId, authorUserId)`, and re-fetch `reviews` by `id` (`404` if concurrently deleted).
      3. Derive moderator attribution:
         - `COHOST_BROWSER`: `hiddenByActorType = "cohost"`, `hiddenByUserId = auth.userProfileId`, `hiddenByApiTokenId = null`.
         - `API_TOKEN (admin)`: `hiddenByActorType = "api_token"`, `hiddenByUserId = null`, `hiddenByApiTokenId = auth.apiTokenId`.
@@ -128,19 +129,19 @@ Implement the transactional Co-Host and `admin`-`API Token` moderation domain se
         - Insert uses `id: uuidv7()`, `hiddenAt: now`, attribution, and `reason = reasonAction.mode === "replace" ? reasonAction.value : null`.
         - Conflict update updates `hidden_at = now`, `hidden_by_actor_type`, `hidden_by_user_id`, `hidden_by_api_token_id`, and sets `reason` to `review_hides.reason` when `preserve`, `NULL` when `clear`, or `reasonAction.value` when `replace`.
      5. Execute `UPDATE reviews SET visibility = 'hidden' WHERE id = $reviewId` — **strictly NOT mutating `reviews.updated_at`** (`DOM-005`: moderation updates `review_hides.hidden_at`, never author content timestamps).
-     6. Recompute `aggregate` via `getAggregateRatings([cocktailId], tx)`, hydrate `author` & `cocktailName`, return `200 OK` `{ review, aggregate }`.
+     6. Recompute `aggregate` via `getAggregateRatings([cocktailId], tx)`, hydrate `author` (`getUserProfilePublic(authorUserId, tx)`) & `cocktailName` (`getCocktailSummary(cocktailId, tx)`), return `200 OK` `{ review, aggregate }`.
 5. **`POST /api/v1/reviews/[reviewId]/unhide` (`moderateUnhideReview`):**
    - Path param `reviewId`: malformed UUID → `400 BAD_REQUEST`.
    - **Atomic Transaction (Idempotent on `Visible -> Visible` and `Hidden -> Visible`):**
-     1. Look up `reviews` by `id = $reviewId` (`404 NOT_FOUND` if absent), call `lockReviewPair(tx, cocktailId, authorUserId)`, re-verify Review exists (`404` if concurrently deleted).
+     1. Look up `reviews` by `id = $reviewId` (`404 NOT_FOUND` if absent), call `lockAuthorReviews(tx, authorUserId, "shared")` then `lockReviewPair(tx, cocktailId, authorUserId)`, re-verify Review exists (`404` if concurrently deleted).
      2. `DELETE FROM review_hides WHERE cocktail_id = $cocktailId AND author_user_id = $authorUserId`.
      3. `UPDATE reviews SET visibility = 'visible' WHERE id = $reviewId` (preserving `reviews.updated_at`).
-     4. Recompute `aggregate` via `getAggregateRatings([cocktailId], tx)`, hydrate `author` & `cocktailName`, return `200 OK` `{ review, aggregate }` with `review.moderation = null`.
+     4. Recompute `aggregate` via `getAggregateRatings([cocktailId], tx)`, hydrate `author` & `cocktailName` (both passing `tx`), return `200 OK` `{ review, aggregate }` with `review.moderation = null`.
 6. **`DELETE /api/v1/moderation/hides/[hideId]` (`clearRetainedHide`):**
    - Path param `hideId`: malformed UUID → `400 BAD_REQUEST`.
    - **Atomic Transaction (`DeletedWithRetainedHide -> NoReview` or `Hidden -> Visible`):**
      1. Look up `review_hides` by `id = $hideId` (`404 NOT_FOUND` if absent) to get `(cocktailId, authorUserId)`.
-     2. `await lockReviewPair(tx, cocktailId, authorUserId)`.
+     2. `await lockAuthorReviews(tx, authorUserId, "shared")`, then `await lockReviewPair(tx, cocktailId, authorUserId)`.
      3. `DELETE FROM review_hides WHERE id = $hideId RETURNING id`; if `0` rows deleted → throw `404 NOT_FOUND`.
      4. `UPDATE reviews SET visibility = 'visible' WHERE cocktail_id = $cocktailId AND author_user_id = $authorUserId AND visibility = 'hidden' RETURNING id` (preserving `reviews.updated_at`).
      5. Return `200 OK` `{ clearedHideId: hideId, cocktailId, authorUserId, restoredReviewVisibility: updatedRows.length > 0 }`.
@@ -148,7 +149,7 @@ Implement the transactional Co-Host and `admin`-`API Token` moderation domain se
    - Path param `reviewId`: malformed UUID → `400 BAD_REQUEST`.
    - **Atomic Transaction (`Visible -> NoReview` or `Hidden -> NoReview`):**
      1. Look up `reviews` by `id = $reviewId` (`404 NOT_FOUND` if absent) to get `(cocktailId, authorUserId)`.
-     2. `await lockReviewPair(tx, cocktailId, authorUserId)`.
+     2. `await lockAuthorReviews(tx, authorUserId, "shared")`, then `await lockReviewPair(tx, cocktailId, authorUserId)`.
      3. `DELETE FROM reviews WHERE id = $reviewId RETURNING id`; if `0` rows deleted → throw `404 NOT_FOUND`.
      4. `DELETE FROM review_hides WHERE cocktail_id = $cocktailId AND author_user_id = $authorUserId RETURNING id` → `clearedRetainedHide = deletedHides.length > 0`.
      5. Recompute `aggregate` via `getAggregateRatings([cocktailId], tx)`.
@@ -157,13 +158,14 @@ Implement the transactional Co-Host and `admin`-`API Token` moderation domain se
    - Path param `userId`: malformed UUID → `400 BAD_REQUEST`.
    - Query param `confirm`: MUST equal `"true"` strictly; otherwise return **`409 CONFIRMATION_REQUIRED`** (`details: { requiredField: "confirm", impact: "permanently_deletes_all_user_reviews_and_retained_hides" }`).
    - **Atomic Transaction (Idempotent for Existing `userId`, Never Deletes `user_profiles`):**
-     1. Verify `userId` exists via `getUserProfilePublic(userId)` (`CTR-002`); if `null` → return **`404 NOT_FOUND`**.
+     0. `await lockAuthorReviews(tx, userId, "exclusive")` first. It waits for in-flight upserts and hides by this author and blocks new ones until commit, so no hidden Review can be left without its tombstone and no tombstone can appear after the purge reports success. No pair locks are needed.
+     1. Verify `userId` exists via `getUserProfilePublic(userId, tx)` (`CTR-002`); if `null` → return **`404 NOT_FOUND`**.
      2. `DELETE FROM reviews WHERE author_user_id = $userId RETURNING id` → `deletedReviews`.
      3. `DELETE FROM review_hides WHERE author_user_id = $userId RETURNING id` → `deletedHides`.
      4. Compute `const profilePurgeEligible = !(await isAllowlistedCoHost(userId, tx))` via `CTR-002` (`src/modules/access/projections.ts`).
      5. **NEVER** delete `user_profiles` or `user_sessions` (Step 2 is strictly `CTR-002` `DELETE /api/v1/users/{userId}?confirm=true`).
    - Return `200 OK` `{ userId, deletedReviews, deletedHides, profilePurgeEligible }` — calling again on the same existing `userId` returns `200 OK` with `deletedReviews: 0, deletedHides: 0` (`CTR-005`).
-9. **OpenAPI 3.1.0 Registration (`src/lib/openapi/registry.ts`):**
+9. **OpenAPI 3.1.0 Registration (`src/lib/openapi/registry.ts` + `manifest.ts`):**
    - Register all 7 moderation endpoints with exact Zod query/path/body/response schemas, `admin` `API_TOKEN` scope requirement, `COHOST_BROWSER` support, and `ADR-004` error codes.
 
 ## Acceptance Criteria
@@ -181,13 +183,15 @@ Implement the transactional Co-Host and `admin`-`API Token` moderation domain se
 | Scenario | Expected Behavior / Status Code |
 | :--- | :--- |
 | Author (`BAR_GUEST_AUTH_UNLOCKED`) calls `DELETE /api/v1/reviews/{theirOwnOrHiddenReviewId}` | Rejected uniformly by middleware before DB lookup with `403 FORBIDDEN_COHOST_REQUIRED` (zero hidden-review oracle; author must use `DELETE .../reviews/me`). |
-| `POST /api/v1/reviews/{reviewId}/hide` called with `{ "reason": "<251 code points>" }` or non-JSON `Content-Type` with body | `422 VALIDATION_ERROR` (`path: "reason"`, `max: 250`) or `415 UNSUPPORTED_MEDIA_TYPE`; empty body `{}` / zero-length body succeeds without requiring `Content-Type: application/json`. |
+| `POST /api/v1/reviews/{reviewId}/hide` called with `{ "reason": "<251 code points>" }` or non-JSON `Content-Type` with body | `422 VALIDATION_ERROR` (`field: "reason"`) or `415 UNSUPPORTED_MEDIA_TYPE`; empty body `{}` / zero-length body succeeds without requiring `Content-Type: application/json`. |
 | `GET /api/v1/moderation/reviews?cocktailId=not-a-uuid` or `GET /api/v1/moderation/hides?orphanedOnly=yes` | Strict `422 VALIDATION_ERROR` (`details.fields`); malformed UUID in path (`/reviews/not-a-uuid/hide`) returns `400 BAD_REQUEST`. |
 | `DELETE /api/v1/moderation/hides/{hideId}` called twice sequentially | First call returns `200 OK`; second call returns `404 NOT_FOUND`. |
 | `DELETE /api/v1/moderation/users/{existingUserId}/reviews?confirm=true` retried after `0` Reviews and `0` hides remain | Idempotent `200 OK` `{ userId, deletedReviews: 0, deletedHides: 0, profilePurgeEligible }` (never `404` for an existing user). |
+| `bulkRemoveUserReviews` races a `PUT .../reviews/me` or `POST .../hide` for the same author | Author lock serializes them; afterwards every `hidden` Review has a `review_hides` row and vice versa, or the purge ran last and both are gone. |
 | Cookie-authenticated Co-Host calls any moderation `POST`/`DELETE` with mismatched or missing `Origin`/`Referer` | `400 BAD_REQUEST` (`details: { reason: "csrf_origin_mismatch" }`, never `403 FORBIDDEN_SCOPE`). |
 | Concurrent `POST .../hide` and `PUT .../reviews/me` on the same `(cocktail_id, author_user_id)` | Serialized via `lockReviewPair` inside PostgreSQL transaction, guaranteeing `reviews.visibility = 'hidden'` iff `review_hides` exists (`DOM-005` Invariant 2). |
 
 ## Verification
 
+- Story prerequisites: `STR-003`, `STR-007`, `STR-009`, `STR-019`, `STR-025`, `STR-026`, `STR-027` (lock and normalization helpers).
 - Verified by `VER-005` cases `T15`–`T21` in `home-bar-app:tests/reviews/moderation-routes.integration.test.ts` (Moderation Queue filtering/sorting, `GET /moderation/hides?orphanedOnly=true`, soft-hide re-hide `reason` omit/clear/replace & untouched `reviews.updated_at`, un-hide idempotency, `DELETE /moderation/hides/{hideId}` `DeletedWithRetainedHide -> NoReview` & `Hidden -> Visible`, hard-delete + uniform `403` non-oracle, Step-1 bulk purge `409`/idempotency/`profilePurgeEligible` + Step-2 `DELETE /api/v1/users/{userId}?confirm=true` integration, `read`/`write`/`admin` `API_TOKEN` scoping, and CSRF `400`).

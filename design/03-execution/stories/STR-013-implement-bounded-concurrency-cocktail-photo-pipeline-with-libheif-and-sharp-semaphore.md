@@ -28,7 +28,7 @@ Implement the synchronous, bounded-concurrency Cocktail Photo validation, `libhe
 - Streaming `<= 10 MB` (`10,485,760` bytes) input size enforcement before full buffering (`413 PAYLOAD_TOO_LARGE`).
 - Magic-byte inspection and full decoder verification for JPEG, PNG (excluding APNG), still WebP (excluding animated WebP), and HEIC/HEIF (`415 UNSUPPORTED_MEDIA_TYPE` on disallowed formats; `422 VALIDATION_ERROR` on corrupt streams).
 - Pre-decode header decompression-bomb checks (`width > 0`, `height > 0`, max edge `<= 10,000 px`, total pixels `<= 40,000,000` / `40 MP`).
-- Per-process FIFO **`max 2` concurrent `sharp` transform semaphore** queuing up to `3,000 ms` before throwing `503 SERVICE_UNAVAILABLE` with `Retry-After: 5`.
+- Shared per-process FIFO **`max 2` concurrent `sharp` transform semaphore** (`src/modules/media/semaphore.ts`, also used by `STR-014`) queuing up to `3,000 ms`; on timeout the photo pipeline throws `503 SERVICE_UNAVAILABLE` with `Retry-After: 5`.
 - EXIF `Orientation` auto-rotation, sRGB color-space conversion, 100% EXIF/GPS/IPTC/XMP/thumbnail stripping, and aspect-preserving (`fit: inside`, `withoutEnlargement: true`) adaptive WebP derivative encoding (`thumb <= 150 KB`, `detail <= 300 KB`, `display <= 600 KB`).
 - Uploading all 3 WebP derivatives to `cocktails/{cocktailId}/{photoId}/{variant}.webp` via `MediaBlobStore.put`, immediate best-effort partial-upload rollback on failure, and exported `rollbackUploadedPhotoKeys(objectKeys)` for `CMP-002` DB-commit failure cleanup.
 - Reusable `assertLibheifAvailable()` diagnostic probe verifying live HEIC decoding inside the container runtime.
@@ -39,9 +39,14 @@ Implement the synchronous, bounded-concurrency Cocktail Photo validation, `libhe
 - `MediaBlobStore` R2 and LocalFs adapter implementation (owned by `STR-004` in `EPC-001`).
 - Google reviewer avatar ingestion (`STR-014`) and `media_deletion_outbox` draining (`STR-015`).
 
+## Story Dependencies
+
+`STR-001` (`sharp`/`libheif` runtime, test runners), `STR-003` (`src/lib/http/errors.ts`), `STR-004` (`MediaBlobStore`). `STR-014` depends on this story for `semaphore.ts`.
+
 ## Target Files / Modules
 
 - `home-bar-app:src/modules/media/photo-pipeline.ts` — Exports `processAndUploadCocktailPhoto`, `rollbackUploadedPhotoKeys`, `buildCocktailPhotoKeys`, `assertLibheifAvailable`, `CocktailPhotoVariantMeta`, and `CocktailPhotoVariants`.
+- `home-bar-app:src/modules/media/semaphore.ts` — Exports `MAX_CONCURRENT_TRANSFORMS`, `QUEUE_TIMEOUT_MS`, `withSharpSlot`, and `getActiveSharpSlotCount` (the one `sharp` semaphore shared with `STR-014`).
 
 ## Implementation Details
 
@@ -89,28 +94,28 @@ Implement the synchronous, bounded-concurrency Cocktail Photo validation, `libhe
 2. **Streaming `10 MB` Hard Cap (`NFR-002`, `ADR-003`):**
    - Consume `fileStream` chunk by chunk while maintaining a running `totalBytes` counter.
    - If `totalBytes > 10_485_760` (`10 MB`), immediately call `fileStream.destroy()` to stop reading from the socket and throw `PayloadTooLargeError` (`413 PAYLOAD_TOO_LARGE`, `retryable: false`, `details: { maxBytes: 10485760 }`).
-   - If `totalBytes === 0`, throw `ValidationError` (`422 VALIDATION_ERROR`, `retryable: false`, `details: { fields: [{ field: "file", message: "Uploaded file is empty" }] }`).
+   - If `totalBytes === 0`, throw `ValidationError` (`422 VALIDATION_ERROR`, `retryable: false`, `details: { fields: [{ field: "file", code: "empty_file", message: "Uploaded file is empty" }] }`).
 
 3. **Magic-Byte Inspection (Zero Reliance on Filename or `Content-Type`):**
    - Inspect the buffered header bytes before touching `sharp`:
      - **JPEG:** `buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff`.
      - **PNG (still only):** `buf.length >= 8` matching `89 50 4E 47 0D 0A 1A 0A`. Walk PNG chunk headers from byte 8 until `IDAT` or `IEND`; if an `acTL` (`61 63 54 4C`) chunk is found, reject as animated PNG (`415 UNSUPPORTED_MEDIA_TYPE`).
      - **WebP (still only):** `buf.length >= 12` matching `RIFF` (`52 49 46 46`) at `0..4` and `WEBP` (`57 45 42 50`) at `8..12`. If chunk at offset 12 is `VP8X` and animation flag bit `(buf[20] & 0x02) !== 0`, or an `ANIM` chunk is present, reject as animated WebP (`415 UNSUPPORTED_MEDIA_TYPE`).
-     - **HEIC / HEIF:** `buf.length >= 16` with `ftyp` (`66 74 79 70`) at bytes `4..8`. Read 32-bit big-endian `boxSize = buf.readUInt32BE(0)` (clamped to `Math.min(boxSize, buf.length)`). Inspect major brand (`bytes 8..12`) and compatible brands (`bytes 16..boxSize` in 4-byte strides); accept if any brand is in `Set(["heic", "heix", "mif1", "msf1", "hevc"])`.
+     - **HEIC / HEIF:** `buf.length >= 16` with `ftyp` (`66 74 79 70`) at bytes `4..8`. Read 32-bit big-endian `boxSize = buf.readUInt32BE(0)` (clamped to `Math.min(boxSize, buf.length)`). Collect the major brand (`bytes 8..12`) and compatible brands (`bytes 16..boxSize` in 4-byte strides). **First**, if any brand is `avif` or `avis`, throw `UnsupportedMediaTypeError` (`415 UNSUPPORTED_MEDIA_TYPE`): AVIF files commonly list `mif1` as a compatible brand and AVIF is not an accepted format (`ADR-003` §2.2, `CTR-007`). **Only then** accept if any brand is in `Set(["heic", "heix", "mif1", "msf1", "hevc"])`.
      - **All other signatures** (SVG/XML `<svg`/`<?xml`, GIF `GIF87a`/`GIF89a`, PDF `%PDF-`, TIFF `II*\0`/`MM\0*`, BMP `BM`, arbitrary binaries) throw `UnsupportedMediaTypeError` (`415 UNSUPPORTED_MEDIA_TYPE`, `retryable: false`, `details: { allowedFormats: ["jpeg", "png", "webp", "heic", "heif"] }`).
 
-4. **Per-Process Bounded `sharp` Concurrency Semaphore (`ADR-001`, `ADR-003`):**
-   - Implement a module-scoped FIFO semaphore with `MAX_CONCURRENT_TRANSFORMS = 2` and `QUEUE_TIMEOUT_MS = 3000`.
+4. **Shared Per-Process Bounded `sharp` Concurrency Semaphore (`src/modules/media/semaphore.ts`, `ADR-001`, `ADR-003` §2.3):**
+   - `semaphore.ts` implements one module-scoped FIFO semaphore with `MAX_CONCURRENT_TRANSFORMS = 2` and `QUEUE_TIMEOUT_MS = 3000`, exposing `withSharpSlot<T>(fn: () => Promise<T>): Promise<T>` and `getActiveSharpSlotCount(): number`. The photo pipeline and `STR-014` avatar ingestion both run `sharp` work through it, so the limit of two holds across the whole server instance.
    - When `activeCount < 2`, increment `activeCount` and proceed immediately.
-   - When `activeCount === 2`, enqueue a pending promise with a `3,000 ms` `setTimeout`. If the timer fires before a slot frees, remove the waiter from the queue and throw `ServiceUnavailableError` (`503 SERVICE_UNAVAILABLE`, `retryable: true`, `retryAfterSeconds: 5`, `details: { reason: "image_pipeline_busy" }`) so `CTR-004` returns HTTP `503` with header `Retry-After: 5`.
+   - When `activeCount === 2`, enqueue a pending promise with a `3,000 ms` `setTimeout`. If the timer fires before a slot frees, remove the waiter from the queue and throw `ServiceUnavailableError` (`503 SERVICE_UNAVAILABLE`, `retryable: true`, `headers: { "Retry-After": "5" }`, `details: { reason: "image_pipeline_busy", retryAfterSeconds: 5 }`) so `CTR-004` returns HTTP `503` with header `Retry-After: 5`.
    - Always release the semaphore slot in a `finally` block immediately after the three `sharp` encodes finish (before R2 network uploads so R2 latency does not hold CPU/RAM transform slots) and dispatch the next queued waiter if present.
 
 5. **Header Dimension & Decompression-Bomb Guard + Full Decode Integrity:**
    - Construct `sharp(inputBuffer, { limitInputPixels: 40_000_000, failOn: "error" })` and read `.metadata()`.
    - Reject multi-frame/animated files (`(meta.pages ?? 1) > 1`) with `UnsupportedMediaTypeError` (`415 UNSUPPORTED_MEDIA_TYPE`).
    - Verify `typeof meta.width === "number" && typeof meta.height === "number" && meta.width > 0 && meta.height > 0`.
-   - Reject images where `meta.width > 10_000 || meta.height > 10_000 || meta.width * meta.height > 40_000_000` with `ValidationError` (`422 VALIDATION_ERROR`, `retryable: false`, `details: { fields: [{ field: "file", message: "Image exceeds 10,000 px edge or 40 MP pixel limit" }] }`).
-   - Catch any corrupt/truncated decode error from `metadata()` or `.toBuffer()` and map it to `ValidationError` (`422 VALIDATION_ERROR`, `retryable: false`, `details: { fields: [{ field: "file", message: "Corrupt or unreadable image stream" }] }`).
+   - Reject images where `meta.width > 10_000 || meta.height > 10_000 || meta.width * meta.height > 40_000_000` with `ValidationError` (`422 VALIDATION_ERROR`, `retryable: false`, `details: { fields: [{ field: "file", code: "image_dimensions_exceeded", message: "Image exceeds 10,000 px edge or 40 MP pixel limit" }] }`).
+   - Catch any corrupt/truncated decode error from `metadata()` or `.toBuffer()` and map it to `ValidationError` (`422 VALIDATION_ERROR`, `retryable: false`, `details: { fields: [{ field: "file", code: "corrupt_image", message: "Corrupt or unreadable image stream" }] }`).
 
 6. **Normalization, Metadata Stripping & Adaptive WebP Encoding (`ADR-003` §2.4–§2.5):**
    - Normalize pixels via `.rotate()` (applies EXIF `Orientation` upright rotation before stripping) followed by `.toColorspace("srgb")` (converts Apple Display P3 and other profiles to standard sRGB).
@@ -122,7 +127,7 @@ Implement the synchronous, bounded-concurrency Cocktail Photo validation, `libhe
    - For each variant, stop at the first quality step whose `info.size <= targetBytes` (or retain the floor step output if still above target on pathological synthetic noise). Record exact post-rotation `{ width: info.width, height: info.height, byteSize: info.size, mimeType: "image/webp" }`.
 
 7. **Private `MediaBlobStore` Upload & Partial-Upload Rollback:**
-   - Upload all 3 buffers via `blobStore.put(key, buffer, "image/webp")`, tracking `uploadedKeys: string[]` as each succeeds.
+   - Upload all 3 buffers via `blobStore.put({ key, body: buffer, contentType: "image/webp" })` (the `STR-004` `MediaBlobStore.put` object signature), tracking `uploadedKeys: string[]` as each succeeds.
    - If any `put` fails or times out, immediately call `await rollbackUploadedPhotoKeys(uploadedKeys, { blobStore })` and throw `ServiceUnavailableError` (`503 SERVICE_UNAVAILABLE`, `retryable: true`).
    - `rollbackUploadedPhotoKeys(objectKeys)` executes `Promise.allSettled(objectKeys.map((key) => blobStore.delete(key)))`, logging any failed delete with the object key without re-throwing (so `CMP-002` can safely call it in its DB-commit catch block while the `24-hour` orphan sweeper in `STR-015` acts as defense-in-depth).
    - Return `{ variants: { thumb, detail, display } }` with relative gated URLs `/api/v1/media/cocktails/${photoId}/${variant}`.
@@ -132,6 +137,7 @@ Implement the synchronous, bounded-concurrency Cocktail Photo validation, `libhe
 
 ## Acceptance Criteria
 
+- [ ] Any `ftyp` file carrying an `avif` or `avis` major or compatible brand (including one that also lists `mif1`) is rejected with `415 UNSUPPORTED_MEDIA_TYPE` before the HEIC/HEIF brand check, with zero writes.
 - [ ] Valid JPEG, PNG, still WebP, and HEIC/HEIF (`heic`/`mif1`) inputs produce 3 stripped sRGB WebP derivatives uploaded to `cocktails/{cocktailId}/{photoId}/{thumb,detail,display}.webp` and return exact `{ variants }` metadata with relative gated URLs.
 - [ ] Uploads exceeding `10,485,760` bytes abort the stream early and throw `413 PAYLOAD_TOO_LARGE` (`retryable: false`).
 - [ ] SVG, GIF, animated WebP, APNG, PDF, TIFF, BMP, and spoofed-extension binaries throw `415 UNSUPPORTED_MEDIA_TYPE` (`retryable: false`) without writing to `MediaBlobStore`.
