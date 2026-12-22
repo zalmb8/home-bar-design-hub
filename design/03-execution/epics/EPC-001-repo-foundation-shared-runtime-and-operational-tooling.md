@@ -3,7 +3,7 @@ id: EPC-001
 type: epc
 title: "Repo Foundation, Shared Runtime, and Operational Tooling"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
 updated: 2026-12-21
 repos: [home-bar-app]
