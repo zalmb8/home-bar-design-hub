@@ -16,16 +16,22 @@ All Wave 1 and Wave 2 Story (`STR`) and Verification (`VER`) specs **must** refe
 
 ```text
 home-bar-app:
-├── Dockerfile                           # Multi-stage node:22-slim + libvips + libheif, Next.js standalone
-├── docker-compose.yml                   # Local dev/test PostgreSQL 16 + local media volume
+├── Dockerfile                           # Multi-stage node:22-trixie-slim + libvips/libheif + pg_dump (>=16), Next.js standalone
+├── railway.toml                         # Railway deploy config with releaseCommand: "node dist/scripts/migrate.js"
+├── docker-compose.yml                   # Local dev postgres + disposable postgres_test (port 5433) + local media volume
 ├── package.json                         # Scripts: dev, build, start, typecheck, lint, test, test:integration, test:e2e, db:migrate, cli:signout-all-cohosts, cli:revoke-all-api-tokens
 ├── next.config.ts                       # output: "standalone", images: { unoptimized: true }
+├── postcss.config.mjs                   # Tailwind PostCSS config
+├── eslint.config.mjs                    # Next.js + TypeScript ESLint config
 ├── drizzle.config.ts                    # Drizzle Kit PG migrations config
-├── vitest.config.ts                     # Unit + PG 16 / local-MediaBlobStore integration tests
-├── playwright.config.ts                 # 360px mobile, 4G LCP, Promotion Display offline/clock/soak E2E
-├── public/robots.txt                    # User-agent: * / Disallow: /
+├── vitest.config.ts                     # Unit (*.test.ts) + serialized PG 16 integration (*.integration.test.ts)
+├── playwright.config.ts                 # webServer (standalone on postgres_test), testMatch **/*.e2e.spec.ts, mobile-360 & display-1080p projects
+├── public/
+│   ├── robots.txt                       # User-agent: * / Disallow: /
+│   └── promotion-sw.js                  # Zero-data /promotion offline app-shell Service Worker (homebar-promo-shell-v1)
 ├── scripts/
-│   ├── backup-raw.sh                    # Layer-2 offline backup: pg_dump domain tables + column-filtered user_profiles COPY (omitting verified_email) + R2 media sync
+│   ├── backup-raw.sh                    # Layer-2 offline backup: single-snapshot pg_dump + column-filtered user_profiles/review_hides COPY + \ir restore.sql + R2 sync
+│   ├── migrate.ts                       # Production Drizzle migrator compiled to dist/scripts/migrate.js
 │   └── homebar-cli.ts                   # Emergency CLI: `homebar auth signout-all-cohosts`, `homebar auth revoke-all-api-tokens`
 ├── drizzle/                             # Versioned SQL migrations
 ├── src/
@@ -48,18 +54,26 @@ home-bar-app:
 │   │   │   ├── headers.ts               # Cache-Control, Vary, X-RateLimit-*, Retry-After helpers
 │   │   │   └── cookies.ts               # HttpOnly, Secure, SameSite=Lax cookie serializer/clear helpers
 │   │   ├── openapi/
-│   │   │   └── registry.ts              # Zod-to-OpenAPI 3.1.0 generator for GET /api/v1/openapi.json
+│   │   │   ├── registry.ts              # Zod-to-OpenAPI 3.1.0 generator for GET /api/v1/openapi.json
+│   │   │   └── manifest.ts              # Explicit route-registration manifest imported by openapi.json/route.ts
 │   │   └── media/
 │   │       └── blob-store.ts            # MediaBlobStore interface + R2 (@aws-sdk/client-s3) & LocalFs adapters
+│   ├── components/
+│   │   ├── shell/AppHeader.tsx          # Shared navigation bar + Co-Host logout action + client draft cleanup hook
+│   │   ├── reviews/                     # Shared Review list/form components (STR-029)
+│   │   └── promotion/                   # Promotion Display & Settings/Preview UI components (STR-033, STR-034)
 │   ├── modules/
 │   │   ├── access/                      # CMP-001
+│   │   │   ├── types.ts                 # Shared PrincipalType, ApiTokenScope, AuthContext, RoutePolicy
 │   │   │   ├── crypto.ts                # HKDF-SHA256 subkeys, AES-256-GCM, Argon2id/scrypt, SHA-256, gp1/inv1/qr1/otx1, 1350s QR buckets
 │   │   │   ├── bootstrap.ts             # Idempotent GuestAccessPolicy CSPRNG XXXX-XXXX bootstrap & API_TOKEN_GENERATION startup reconciliation
 │   │   │   ├── oidc.ts                  # CTR-001 Google OIDC PKCE S256 + JWKS verifier
-│   │   │   ├── rate-limit.ts            # PG rate_limit_buckets + in-process LRU (<=10k keys) + conditional 5m/15m timestamp throttle
-│   │   │   ├── idempotency.ts           # 24h idempotency_keys replay service
+│   │   │   ├── rate-limit.ts            # PG rate_limit_buckets + in-process LRU (<=10k keys, peek/consume) + conditional 5m/15m timestamp throttle
+│   │   │   ├── idempotency.ts           # Advisory-locked 24h idempotency_keys replay service (withIdempotencyKey)
 │   │   │   ├── auth-middleware.ts       # authenticateRequest(req, routePolicy) — multi-cookie precedence, auth-before-scope, CSRF (400), hard bans
-│   │   │   ├── services.ts              # House Code, Invite Links, Pairing, Displays, API Tokens, two-step User Purge
+│   │   │   ├── page-auth.ts             # Server Component authenticatePage(policy) adapter
+│   │   │   ├── access-service.ts        # House Code, Invite Links, Pairing, Displays
+│   │   │   ├── token-purge-service.ts   # API Tokens & two-step Guest UserProfile Purge
 │   │   │   └── projections.ts           # CTR-002 in-process exports: mintRollingQrToken, mintRollingQrTokensForDeck, getUserProfilePublic(s), getUserProfilesForExport, isAllowlistedCoHost
 │   │   ├── catalog/                     # CMP-002
 │   │   │   ├── makeable.ts              # Live effectiveInStock, itemSatisfied, isMakeable, matchesBottle(C,B) brand-search SQL builders
@@ -78,8 +92,9 @@ home-bar-app:
 │   │   │       ├── offline-store.ts     # IndexedDB homebar_promo_cache + Cache API homebar-promo-media-v1 + 60s QR & 12h cold-reload clock watchdog
 │   │   │       └── polling.ts           # 30s±3s chained setTimeout check-in + 15/30/60/120s backoff + 401/403 state machine
 │   │   └── media/                       # CMP-005
-│   │       ├── photo-pipeline.ts        # processAndUploadCocktailPhoto (<=10MB, magic-bytes, 40MP, max-2 sharp semaphore, 3 WebP derivatives)
-│   │       ├── avatar-ingest.ts         # ingestGoogleAvatar (SSRF allowlist lh[3-6].googleusercontent.com, out-of-tx, 128x128 WebP)
+│   │       ├── semaphore.ts             # Shared per-process max-2 sharp concurrency semaphore (used by photo-pipeline & avatar-ingest)
+│   │       ├── photo-pipeline.ts        # processAndUploadCocktailPhoto (<=10MB, magic-bytes, 40MP, 3 WebP derivatives)
+│   │       ├── avatar-ingest.ts         # ingestGoogleAvatar (SSRF allowlist lh[3-6].googleusercontent.com, out-of-tx, 128x128 WebP, injectable transport)
 │   │       ├── outbox.ts                # enqueueMediaDeletions(tx, keys), triggerOutboxDrain(), periodic retry & 24h orphan sweeper
 │   │       ├── media-streaming.ts       # Gated Cocktail Photo & Avatar streaming (auth-before-ETag 304, display scope-before-404)
 │   │       └── export-service.ts        # Streaming .tar.gz single-pass exporter (data.json -> media/ -> final manifest.json, max 1 concurrent, 2/15m)
