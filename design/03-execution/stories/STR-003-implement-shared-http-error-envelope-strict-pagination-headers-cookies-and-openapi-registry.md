@@ -3,9 +3,9 @@ id: STR-003
 type: str
 title: "Implement Shared HTTP Error Envelope, Strict Pagination, Headers, Cookies, and OpenAPI Registry"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-001]
@@ -72,7 +72,7 @@ Implement the shared HTTP transport primitives consumed by all `/api/v1/*`, `/en
      - **`503`**: `SERVICE_UNAVAILABLE` (`retryable: true`).
      - **`504`**: `GATEWAY_TIMEOUT` (`retryable: true`).
    - `AppError` constructor: `new AppError({ status, code, message, retryable?, details?, headers? })`. `retryable` defaults to `status === 429 || status >= 500`; every `4xx` except `429` MUST emit `retryable: false` (`ADR-004` §1.7 & §2.1).
-   - Named subclasses of `AppError`: `ValidationError(fields)`, `NotFoundError(message?)`, `PayloadTooLargeError(message?, details?)`, `UnsupportedMediaTypeError(message?, details?)`, `ServiceUnavailableError(message?, retryAfterSeconds?)`.
+   - Named subclasses of `AppError`: `ValidationError(fields)`, `NotFoundError(message?)`, `PayloadTooLargeError(message?, details?)`, `UnsupportedMediaTypeError(message?, details?)`, `ServiceUnavailableError(message?, retryAfterSeconds?, details?)`.
    - Validation issue shape everywhere: `export interface ValidationFieldIssue { field: string; code: string; message: string }`. Bounds are stated in `message`.
    - Factory helpers (each returns an `AppError`; callers `throw` it):
 
@@ -87,7 +87,7 @@ Implement the shared HTTP transport primitives consumed by all `/api/v1/*`, `/en
      | `conflict` | `(code: <any 409 code>, message: string, details?)` |
      | `payloadTooLarge` / `unsupportedMediaType` | `(message?, details?)` |
      | `rateLimited` | `(retryAfterSeconds: number, bucket: string, headers?)` |
-     | `serviceUnavailable` | `(retryAfterSeconds?: number)` |
+     | `serviceUnavailable` | `(retryAfterSeconds?: number, details?: Record<string, unknown>)` |
      | `internalError` | `()` |
 
    - Also export `fromZodError(zodError): ValidationError`, mapping each Zod issue to `{ field: path.join("."), code, message }`.
@@ -107,11 +107,11 @@ Implement the shared HTTP transport primitives consumed by all `/api/v1/*`, `/en
    - `parseSortParam<T extends string>(searchParams: URLSearchParams, allowlist: readonly T[], defaultSort: T): T`:
      - Returns `defaultSort` when omitted; throws `422 VALIDATION_ERROR` (`details.fields` listing allowed values) if value is not in `allowlist` (`ADR-004` §1.3).
 3. **Canonical Headers & UTC Timestamp Helpers (`src/lib/http/headers.ts`):**
-   - `RateLimitHeaderMeta`: `{ limit: number; remaining: number; resetEpochSeconds: number; retryAfterSeconds?: number }`.
-   - `applyRateLimitHeaders(headers: Headers, meta: RateLimitHeaderMeta): void`: sets `X-RateLimit-Limit`, `X-RateLimit-Remaining` (`Math.max(0, meta.remaining)`), `X-RateLimit-Reset` (integer Unix epoch seconds), and `Retry-After` (integer `Math.max(1, Math.ceil(meta.retryAfterSeconds))`) when provided (`ADR-004` §3.2).
-   - `buildApiJsonHeaders(requestId: string, rateLimit?: RateLimitHeaderMeta): Headers`: sets `Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`, `Vary: Authorization, Cookie`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id: requestId` (+ rate-limit headers when present).
-   - `buildConditionalJsonHeaders(requestId: string, etag: string, rateLimit?: RateLimitHeaderMeta): Headers`: same baseline but `Cache-Control: private, no-cache` and strong `ETag` (`ADR-004` §1.1, used by `GET /api/v1/promotion/deck` and `GET /api/v1/openapi.json`).
-   - `buildGatedMediaHeaders(requestId: string, etag: string, opts?: { byteSize?: number; is304?: boolean; rateLimit?: RateLimitHeaderMeta }): Headers`: sets `Cache-Control: private, max-age=900, must-revalidate`, `ETag`, `Vary: Cookie, Authorization`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id`, plus `Content-Type: image/webp`, `Content-Disposition: inline`, and optional `Content-Length` on `200 OK` (`ADR-003` §4, `CTR-007`).
+   - `RateLimitHeaderMeta`: `{ limit: number; remaining: number; resetUnixSeconds: number; retryAfterSeconds?: number }` (used by `applyRateLimitHeaders`).
+   - `applyRateLimitHeaders(headers: Headers, meta: RateLimitHeaderMeta): void`: sets `X-RateLimit-Limit`, `X-RateLimit-Remaining` (`Math.max(0, meta.remaining)`), `X-RateLimit-Reset` (integer Unix epoch seconds from `meta.resetUnixSeconds`), and `Retry-After` (integer `Math.max(1, Math.ceil(meta.retryAfterSeconds))`) when provided (`ADR-004` §3.2).
+   - `buildApiJsonHeaders(requestId: string, rateLimitHeaders?: Readonly<Record<string, string>>): Headers`: sets `Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`, `Vary: Authorization, Cookie`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id: requestId`, copying any entries in `rateLimitHeaders` onto the returned `Headers` as given.
+   - `buildConditionalJsonHeaders(requestId: string, etag: string, rateLimitHeaders?: Readonly<Record<string, string>>): Headers`: same baseline (copying `rateLimitHeaders` as given) with `Cache-Control: private, no-cache` and strong `ETag` (`ADR-004` §1.1, used by `GET /api/v1/promotion/deck` and `GET /api/v1/openapi.json`).
+   - `buildGatedMediaHeaders(requestId: string, etag: string, opts?: { byteSize?: number; is304?: boolean; rateLimitHeaders?: Readonly<Record<string, string>> }): Headers`: sets `Cache-Control: private, max-age=900, must-revalidate`, `ETag`, `Vary: Cookie, Authorization`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id`, copying any `opts.rateLimitHeaders` as given, plus `Content-Type: image/webp`, `Content-Disposition: inline`, and optional `Content-Length` on `200 OK` (`ADR-003` §4, `CTR-007`).
    - `buildEntryRedirectHeaders(requestId: string): Headers`: sets `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id` (`CTR-002`).
    - `formatUtcIso(date: Date = new Date()): string`: formats strict ISO-8601 UTC string `YYYY-MM-DDTHH:MM:SSZ` with milliseconds dropped (`ADR-004` §1.2).
    - `toIsoUtcSeconds(input: Date | number): string`: same format; a `number` is Unix seconds. `formatUtcIso` delegates to it.

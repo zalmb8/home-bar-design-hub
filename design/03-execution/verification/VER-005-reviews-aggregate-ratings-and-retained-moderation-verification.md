@@ -3,9 +3,9 @@ id: VER-005
 type: ver
 title: "Reviews, Aggregate Ratings, and Retained Moderation Verification"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-005]
@@ -31,15 +31,18 @@ All commands execute inside `home-bar-app` against the disposable PostgreSQL 16 
 ```bash
 # Repo: home-bar-app
 # Required test environment (never the development database)
+export TEST_DATABASE_URL="postgresql://homebar:homebar@127.0.0.1:5433/homebar_test"
 export DATABASE_URL="$TEST_DATABASE_URL"
+export APP_ENV=test
 export APP_ORIGIN="http://127.0.0.1:3000"
-export APP_SIGNING_SECRET="test-only-signing-secret-0123456789abcdef"
+export APP_SIGNING_SECRET="0000000000000000000000000000000000000000000000000000000000000001"
 export GOOGLE_CLIENT_ID="test-client-id"
 export GOOGLE_CLIENT_SECRET="test-client-secret"
 export MEDIA_STORE_MODE=local
+export LOCAL_MEDIA_DIR="$(mktemp -d)"
 export ALLOW_LOCAL_MEDIA_IN_PROD=true
 export TRUSTED_PROXY_IP_HEADER=x-forwarded-for
-export COHOST_ALLOWLIST="cohost@example.test"
+export COHOST_ALLOWLIST="cohost@example.com"
 
 # 1. Start the disposable test database and apply Drizzle migrations
 docker compose up -d --wait postgres_test

@@ -3,9 +3,9 @@ id: STR-008
 type: str
 title: "Implement Google OIDC PKCE Flow, Profile Upsert, and Out-of-Tx Avatar Handoff"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-002]

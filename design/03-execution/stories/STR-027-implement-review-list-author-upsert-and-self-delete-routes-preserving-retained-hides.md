@@ -3,9 +3,9 @@ id: STR-027
 type: str
 title: "Implement Review List, Author Upsert, and Self-Delete Routes Preserving Retained Hides"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-005]

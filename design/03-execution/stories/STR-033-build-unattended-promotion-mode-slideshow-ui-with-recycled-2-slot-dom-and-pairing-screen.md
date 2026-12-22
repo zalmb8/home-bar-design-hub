@@ -3,9 +3,9 @@ id: STR-033
 type: str
 title: "Build Unattended Promotion Mode Slideshow UI with Recycled 2-Slot DOM and Pairing Screen"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-006]

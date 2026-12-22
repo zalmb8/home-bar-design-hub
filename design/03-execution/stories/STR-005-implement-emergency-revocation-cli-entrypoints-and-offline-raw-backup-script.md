@@ -3,9 +3,9 @@ id: STR-005
 type: str
 title: "Implement Emergency Revocation CLI Entrypoints and Offline Raw Backup Script"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-001]
@@ -83,7 +83,7 @@ Implement the two container-packaged operational tools answering `REV-009 [D2]`:
    - **CLI Flags & Environment Variables:**
      - Flags: `--output-dir <path>` (default `./backups`), `--skip-media` (for SQL-only tests/runs), `--encrypt-recipient <age-public-key>` (optional `age` encryption per `ADR-001` §6).
      - Required env: `DATABASE_URL`. Media sync env: `MEDIA_STORE_MODE` (`r2` default or `local`), `LOCAL_MEDIA_DIR` (when `local`), or `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (when `r2`).
-     - Preflight tool check: verify `pg_dump` (major version `>=` the server's), `psql`, `tar`, `gzip`, and `sha256sum` (or `shasum`) exist; when media sync runs in `r2` mode, require `aws` or `rclone`; when `--encrypt-recipient` is set, require `age`. Exit `2` with clear message if any prerequisite is missing.
+     - Preflight tool check: verify `pg_dump` (exact same major version as the target PostgreSQL server—major version `16`—so `pg_dump` never emits newer-server parameters such as PG 17's `SET transaction_timeout` that fail restore under `ON_ERROR_STOP=1`), `psql`, `tar`, `gzip`, and `sha256sum` (or `shasum`) exist; when media sync runs in `r2` mode, require `aws` or `rclone`; when `--encrypt-recipient` is set, require `age`. Exit `2` with clear message if any prerequisite is missing or if `pg_dump`'s major version does not match the server's.
    - **Single Exported Snapshot:** All three SQL files come from one snapshot. A holder `psql` session (fed through a FIFO, so the script also runs on Bash 3.2) runs `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SELECT pg_export_snapshot();` and stays open until the exports finish. Each `COPY` session runs `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET TRANSACTION SNAPSHOT '<id>'; COPY ...; COMMIT;`, and `pg_dump` receives `--snapshot=<id>`. The cleanup trap ends the holder session.
    - **Exact Table Export Specification (10 Restorable Tables, 8 Excluded Secret/Ops Tables):**
      - **File 1 — `sql/01-user-profiles.sql` (Column-Filtered `user_profiles`, Omitting `verified_email`):**

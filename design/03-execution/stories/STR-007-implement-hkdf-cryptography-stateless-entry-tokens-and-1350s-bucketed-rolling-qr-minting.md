@@ -3,9 +3,9 @@ id: STR-007
 type: str
 title: "Implement HKDF Cryptography, Stateless Entry Tokens, and 1350s Bucketed Rolling QR Minting"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-002]

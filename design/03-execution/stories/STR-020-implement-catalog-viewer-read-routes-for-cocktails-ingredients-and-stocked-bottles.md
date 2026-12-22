@@ -3,9 +3,9 @@ id: STR-020
 type: str
 title: "Implement Catalog Viewer Read Routes for Cocktails, Ingredients, and Stocked Bottles"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-004]
@@ -103,17 +103,17 @@ Implement the `CTR-003` Catalog Viewer read service (`src/modules/catalog/read-s
    - Return `200 OK` via `buildPaginatedResponse(items, total, { limit, offset })`.
 
 4. **`GET /api/v1/cocktails/{cocktailId}` (`getCocktailDetail`):**
-   - Exact service signature: `getCocktailDetail(cocktailId: string, opts: { includeTotalReviewCount?: boolean }): Promise<CocktailDetail | null>`. It returns `null` when the Cocktail is missing (`STR-023` SSR redirects on `null`); the HTTP route maps `null` to `404 NOT_FOUND`.
+   - Exact service signature: `getCocktailDetail(cocktailId: string, opts: { includeTotalReviewCount?: boolean }, txOrDb: DbExecutor = db): Promise<CocktailDetail | null>`. It returns `null` when the Cocktail is missing (`STR-023` SSR redirects on `null`); the HTTP route maps `null` to `404 NOT_FOUND`. Every nested read (`cocktails`, `recipe_items`, `canonical_ingredients`, `stocked_bottles`, `cocktail_photos`, `getAggregateRatings`, and `getCocktailTotalReviewCount`) MUST execute on `txOrDb` so `STR-021` can build the `201 Created` response body inside `withIdempotencyKey`'s transaction before commit.
    - The route validates `cocktailId` UUID (`400 BAD_REQUEST`) before calling it.
    - Load ordered `recipe_items` (`display_order ASC, id ASC`) joined with `canonical_ingredients` and all child `stocked_bottles` for referenced `ingredient_id`s:
      - Compute `ingredient.stockMode`, `ingredient.inStock` (`effectiveInStock`), `isSatisfied`, `isMakeable`, and `missingRequiredItems`.
      - When `pinnedBottleId !== null`: serialize `pinnedBottle: { id, brandName, inStock, note }` and **`availableBottles: []`**.
      - When `pinnedBottleId === null`: serialize `pinnedBottle: null` and `availableBottles` containing all currently `In Stock` Stocked Bottles under `ingredient.id` ordered by `brandName ASC, id ASC` (`{ id, brandName, inStock, note }`).
    - Load ordered `cocktail_photos` (`display_order ASC, created_at ASC, id ASC`) mapping relative `/api/v1/media/cocktails/{photoId}/{variant}` URLs (`[]` when `NoPhotos`).
-   - Hydrate strictly non-null `aggregateRating` via `CTR-005` `getAggregateRatings([cocktailId])` (fail-closed `503` on DB error).
+   - Hydrate strictly non-null `aggregateRating` via `CTR-005` `getAggregateRatings([cocktailId], txOrDb)` (fail-closed `503` on DB error).
    - **Co-Host / `admin`-only `totalReviewCount` (`CTR-003`, `REV-004 [D6]`, `NFR-001`):**
      - Define `const includeTotalReviewCount = auth.principalType === "COHOST_BROWSER" || (auth.principalType === "API_TOKEN" && auth.apiTokenScope === "admin");`.
-     - The route passes it as `opts.includeTotalReviewCount`. When `true`, the service queries `await getCocktailTotalReviewCount(db, cocktailId)` (fail-closed `503` on DB error) and attach `totalReviewCount` integer to the JSON object.
+     - The route passes it as `opts.includeTotalReviewCount`. When `true`, the service queries `await getCocktailTotalReviewCount(txOrDb, cocktailId)` (fail-closed `503` on DB error) and attaches `totalReviewCount` integer to the JSON object.
      - When `false` (`GUEST_PASS`, `BAR_GUEST_AUTH_UNLOCKED`, `API_TOKEN (read | write)`), **omit** `totalReviewCount` completely so hidden-Review existence is never leaked.
 
    **Filter facets (`read-service.ts`, in-process only, no HTTP route):** `getCatalogFilterFacets(): Promise<{ baseSpirits: string[]; flavorProfiles: string[]; tags: string[] }>` returns the distinct non-null values across all Cocktails, each sorted `ASC` (`unnest` for the two array columns). Callers authenticate first.

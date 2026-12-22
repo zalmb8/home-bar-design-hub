@@ -3,9 +3,9 @@ id: STR-001
 type: str
 title: "Scaffold Next.js Standalone Monolith, Dockerfile with libheif, and Local Postgres Stack"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-001]
@@ -26,7 +26,7 @@ Bootstrap the greenfield `home-bar-app` full-stack TypeScript repository with Ne
 - Initialize `home-bar-app` Node.js 22 LTS package metadata, TypeScript `strict` config, Next.js App Router standalone config, Drizzle Kit config, and `.env.example`.
 - Add `railway.toml`, `postcss.config.mjs`, `eslint.config.mjs`, the production migration runner `scripts/migrate.ts`, and compiling stubs `src/db/schema/index.ts`, `scripts/homebar-cli.ts`, `scripts/backup-raw.sh`, `drizzle/.gitkeep` so this story builds standalone.
 - Wire all required `package.json` scripts (`dev`, `build`, `start`, `typecheck`, `lint`, `test`, `test:integration`, `test:e2e`, `db:generate`, `db:migrate`, `cli:signout-all-cohosts`, `cli:revoke-all-api-tokens`).
-- Author multi-stage `Dockerfile` (`node:22-trixie-slim` + system `libvips` + `libheif` + `libde265` so `sharp` decodes iPhone HEIC/HEIF natively inside a `512 MB` container) packaging Next.js standalone output, SQL migrations, the migration runner, `postgresql-client` >= 16, `scripts/backup-raw.sh`, and `/usr/local/bin/homebar` CLI wrapper.
+- Author multi-stage `Dockerfile` (`node:22-trixie-slim` + system `libvips` + `libheif` + `libde265` so `sharp` decodes iPhone HEIC/HEIF natively inside a `512 MB` container) packaging Next.js standalone output, SQL migrations, the migration runner, `postgresql-client-16` (major version 16 from PGDG), `scripts/backup-raw.sh`, and `/usr/local/bin/homebar` CLI wrapper.
 - Author `docker-compose.yml` providing PostgreSQL 16 (with health check), a dedicated test database (`homebar_test`), local media volume mount, and an optional `app` service constrained to `512 MB` RAM.
 - Configure `vitest.config.ts` (unit + PG 16 integration projects) and `playwright.config.ts` (`360px` mobile and `1080p` TV display projects).
 - Create disallow-all `public/robots.txt` (`NFR-001`) and `360px`+ mobile-first `src/app/layout.tsx` + `src/app/globals.css` (`NFR-002`).
@@ -96,11 +96,11 @@ Bootstrap the greenfield `home-bar-app` full-stack TypeScript repository with Ne
 5. **Multi-Stage `Dockerfile` (`node:22-trixie-slim`, Debian 13 + System `libvips` & `libheif` per `ADR-001` & `ADR-003`):**
    - **Important `libheif` constraint:** Prebuilt `sharp` Linux binaries omit HEVC/HEIC decoders. `sharp@0.33.5` needs `libvips >= 8.15.3`, which Trixie's `libvips-dev` (`>= 8.16`) satisfies. The `deps` and `builder` stages MUST install `libvips-dev`, `libheif-dev`, `libde265-dev`, `libde265-0`, `pkg-config`, `python3`, `make`, and `g++`, set `SHARP_FORCE_GLOBAL_LIBVIPS=1`, and run `npm ci` with `node-addon-api` and `node-gyp` available so `sharp` compiles from source against the system `libvips`.
    - **`runner` stage (`node:22-trixie-slim`):**
-     - Install `libvips42t64`, `libheif1`, `libheif-plugin-libde265`, `libde265-0`, `postgresql-client` (`>= 16`; required by the packaged `backup-raw.sh`), `ca-certificates`, and `curl`. Clean `/var/lib/apt/lists/*`.
+     - Install `libvips42t64`, `libheif1`, `libheif-plugin-libde265`, `libde265-0`, `ca-certificates`, and `curl`, plus `postgresql-client-16` (major version 16, installed from the official PostgreSQL apt repository PGDG rather than Trixie's default PG 17 `postgresql-client` so `pg_dump` never emits PG 17-only settings like `SET transaction_timeout = 0;` that break PostgreSQL 16 restores under `ON_ERROR_STOP=1`; required by the packaged `backup-raw.sh`). Clean `/var/lib/apt/lists/*`.
      - Create non-root user `nextjs` (`uid 1001`, `gid 1001`).
      - Copy `.next/standalone` to `/app`, `.next/static` to `/app/.next/static`, `public` to `/app/public`, `drizzle` to `/app/drizzle`, `dist/scripts/homebar-cli.js` to `/app/dist/scripts/homebar-cli.js`, `dist/scripts/migrate.js` to `/app/dist/scripts/migrate.js`, and `scripts/backup-raw.sh` (`chmod +x`) to `/app/scripts/backup-raw.sh`. Also copy `sharp` and its production dependency tree (including the compiled `.node` binding) from the builder into `/app/node_modules`, so image decode works before any route imports it.
      - Install executable wrapper `/usr/local/bin/homebar` running `#!/bin/sh\nexec node /app/dist/scripts/homebar-cli.js "$@"` so operators can execute `homebar auth signout-all-cohosts` and `homebar auth revoke-all-api-tokens` directly in container exec (`ADR-002`).
-     - Set `ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NODE_OPTIONS="--max-old-space-size=384"` (leaving headroom for native `libvips` buffers inside Railway Hobby's `512 MB` RAM budget per `ADR-001`).
+     - Set `ENV NODE_ENV=production APP_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NODE_OPTIONS="--max-old-space-size=384"` (leaving headroom for native `libvips` buffers inside Railway Hobby's `512 MB` RAM budget per `ADR-001`, and defaulting `APP_ENV=production` so production deploys enforce HTTPS/HSTS without relying on an external variable).
      - Run as `USER nextjs`, `EXPOSE 3000`, `HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD curl -fsS http://127.0.0.1:3000/api/health || exit 1`, `CMD ["node", "server.js"]`.
 6. **`docker-compose.yml` (`ADR-001` §4):**
    - `postgres` service: image `postgres:16-alpine`, ports `"5432:5432"`, `POSTGRES_USER=homebar`, `POSTGRES_PASSWORD=homebar`, `POSTGRES_DB=homebar`, named volume `pg_data`, health check `pg_isready -U homebar -d homebar`.
@@ -117,7 +117,7 @@ Bootstrap the greenfield `home-bar-app` full-stack TypeScript repository with Ne
    - `playwright.config.ts`: `testDir: "./tests"`, `testMatch: "**/*.e2e.spec.ts"`, `workers: 1`, `use.baseURL: "http://127.0.0.1:3000"`, `use.extraHTTPHeaders: { "x-forwarded-for": "127.0.0.1" }`, projects:
      - `mobile-360`: `viewport: { width: 360, height: 800 }`, `isMobile: true`, `hasTouch: true` (`NFR-002`).
      - `display-1080p`: `viewport: { width: 1920, height: 1080 }` (`NFR-003`).
-   - `webServer`: builds and starts the production standalone server against `postgres_test` with `reuseExistingServer: false` and readiness `url` `/robots.txt`. `command` runs `npm run db:migrate && npm run build && cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/ && node .next/standalone/server.js`. `env` sets `DATABASE_URL` from `TEST_DATABASE_URL` (fail if unset), `APP_ENV=test`, `APP_ORIGIN=http://127.0.0.1:3000`, a test-only 64-hex `APP_SIGNING_SECRET`, dummy `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `COHOST_ALLOWLIST=cohost@example.com`, `MEDIA_STORE_MODE=local`, a temporary `LOCAL_MEDIA_DIR`, `TRUSTED_PROXY_IP_HEADER=x-forwarded-for`, and `SKIP_STARTUP_CHECKS=true` (developer machines may lack the HEIC decoder; the container probes cover it).
+   - `webServer`: builds and starts the production standalone server against `postgres_test` with `reuseExistingServer: false` and readiness `url` `/robots.txt`. `command` runs `npm run db:migrate && npm run build && cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/ && node .next/standalone/server.js`. `env` passes through `DATABASE_URL` from `process.env.TEST_DATABASE_URL`, plus `APP_SIGNING_SECRET`, `COHOST_ALLOWLIST`, `LOCAL_MEDIA_DIR`, `COHOST_SESSION_GENERATION`, and `API_TOKEN_GENERATION` from `process.env`—failing fast at config load if `TEST_DATABASE_URL`, `APP_SIGNING_SECRET`, `COHOST_ALLOWLIST`, or `LOCAL_MEDIA_DIR` is unset so the server and test processes always share identical signing secrets, allowlist, and local media directory—and sets `APP_ENV=test`, `APP_ORIGIN=http://127.0.0.1:3000`, dummy `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `MEDIA_STORE_MODE=local`, `TRUSTED_PROXY_IP_HEADER=x-forwarded-for`, and `SKIP_STARTUP_CHECKS=true` (developer machines may lack the HEIC decoder; the container probes cover it).
    - Each harness seeds its own sessions and fixtures into `TEST_DATABASE_URL` deterministically from helper modules under `tests/`; no test signs in through live Google.
 9. **`public/robots.txt` (`NFR-001`):**
    - Exact content:
@@ -133,7 +133,7 @@ Bootstrap the greenfield `home-bar-app` full-stack TypeScript repository with Ne
 
 ## Acceptance Criteria
 - [ ] `npm run typecheck`, `npm run lint`, and `npm run build` succeed in `home-bar-app` with no runtime environment variables set, producing `.next/standalone/server.js`, `dist/scripts/homebar-cli.js`, and `dist/scripts/migrate.js`, before any later story lands.
-- [ ] `docker build` succeeds on `Dockerfile`, runs as non-root `nextjs`, exposes `/usr/local/bin/homebar`, has `pg_dump --version` `>= 16`, and decodes `tests/fixtures/sample.heic` via `sharp` inside the built image without errors (`ADR-003`).
+- [ ] `docker build` succeeds on `Dockerfile`, runs as non-root `nextjs`, exposes `/usr/local/bin/homebar`, has `pg_dump --version` reporting major version `16`, and decodes `tests/fixtures/sample.heic` via `sharp` inside the built image without errors (`ADR-003`).
 - [ ] `docker compose up -d --wait postgres postgres_test` starts healthy PostgreSQL 16 instances reachable from local dev and Vitest integration runs.
 - [ ] `GET /robots.txt` serves exact `User-agent: *\nDisallow: /` (`NFR-001`).
 - [ ] Root layout renders cleanly at `360px` viewport width with `document.documentElement.scrollWidth <= 360`, `<meta name="robots" content="noindex, nofollow">`, and zero unauthenticated Cocktail data (`NFR-001`, `NFR-002`).

@@ -3,9 +3,9 @@ id: EPC-004
 type: epc
 title: "Catalog, Recipes, Photo Gallery, and On-Hand Inventory"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   implements: [CMP-002, CTR-003, CTR-004, DOM-003, DOM-004]

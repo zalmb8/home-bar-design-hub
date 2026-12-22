@@ -3,9 +3,9 @@ id: STR-013
 type: str
 title: "Implement Bounded-Concurrency Cocktail Photo Pipeline with libheif and Sharp Semaphore"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-003]
@@ -31,7 +31,7 @@ Implement the synchronous, bounded-concurrency Cocktail Photo validation, `libhe
 - Shared per-process FIFO **`max 2` concurrent `sharp` transform semaphore** (`src/modules/media/semaphore.ts`, also used by `STR-014`) queuing up to `3,000 ms`; on timeout the photo pipeline throws `503 SERVICE_UNAVAILABLE` with `Retry-After: 5`.
 - EXIF `Orientation` auto-rotation, sRGB color-space conversion, 100% EXIF/GPS/IPTC/XMP/thumbnail stripping, and aspect-preserving (`fit: inside`, `withoutEnlargement: true`) adaptive WebP derivative encoding (`thumb <= 150 KB`, `detail <= 300 KB`, `display <= 600 KB`).
 - Uploading all 3 WebP derivatives to `cocktails/{cocktailId}/{photoId}/{variant}.webp` via `MediaBlobStore.put`, immediate best-effort partial-upload rollback on failure, and exported `rollbackUploadedPhotoKeys(objectKeys)` for `CMP-002` DB-commit failure cleanup.
-- Reusable `assertLibheifAvailable()` diagnostic probe verifying live HEIC decoding inside the container runtime.
+- Re-exporting `STR-002`'s `assertLibheifAvailable()` diagnostic probe from `src/instrumentation.ts` (zero duplicate probe definitions).
 
 **Out of Scope:**
 
@@ -41,11 +41,11 @@ Implement the synchronous, bounded-concurrency Cocktail Photo validation, `libhe
 
 ## Story Dependencies
 
-`STR-001` (`sharp`/`libheif` runtime, test runners), `STR-003` (`src/lib/http/errors.ts`), `STR-004` (`MediaBlobStore`). `STR-014` depends on this story for `semaphore.ts`.
+`STR-001` (`sharp`/`libheif` runtime, test runners), `STR-002` (`assertLibheifAvailable`), `STR-003` (`src/lib/http/errors.ts`), `STR-004` (`MediaBlobStore`). `STR-014` depends on this story for `semaphore.ts`.
 
 ## Target Files / Modules
 
-- `home-bar-app:src/modules/media/photo-pipeline.ts` — Exports `processAndUploadCocktailPhoto`, `rollbackUploadedPhotoKeys`, `buildCocktailPhotoKeys`, `assertLibheifAvailable`, `CocktailPhotoVariantMeta`, and `CocktailPhotoVariants`.
+- `home-bar-app:src/modules/media/photo-pipeline.ts` — Exports `processAndUploadCocktailPhoto`, `rollbackUploadedPhotoKeys`, `buildCocktailPhotoKeys`, `CocktailPhotoVariantMeta`, and `CocktailPhotoVariants` (importing/re-exporting `assertLibheifAvailable` from `@/instrumentation`).
 - `home-bar-app:src/modules/media/semaphore.ts` — Exports `MAX_CONCURRENT_TRANSFORMS`, `QUEUE_TIMEOUT_MS`, `withSharpSlot`, and `getActiveSharpSlotCount` (the one `sharp` semaphore shared with `STR-014`).
 
 ## Implementation Details
@@ -83,7 +83,8 @@ Implement the synchronous, bounded-concurrency Cocktail Photo validation, `libhe
      opts?: { blobStore?: MediaBlobStore },
    ): Promise<void>;
 
-   export async function assertLibheifAvailable(): Promise<void>;
+   // Re-exported from "@/instrumentation" (STR-002) — do not duplicate the probe.
+   export { assertLibheifAvailable } from "@/instrumentation";
    ```
    - `buildCocktailPhotoKeys` returns immutable object keys:
      - `thumb`: `cocktails/${cocktailId}/${photoId}/thumb.webp`
@@ -133,7 +134,7 @@ Implement the synchronous, bounded-concurrency Cocktail Photo validation, `libhe
    - Return `{ variants: { thumb, detail, display } }` with relative gated URLs `/api/v1/media/cocktails/${photoId}/${variant}`.
 
 8. **HEIC Runtime Capability Probe (`assertLibheifAvailable`):**
-   - Decode a minimal bundled valid HEIC fixture buffer (stored inline as a small base64 constant) through `sharp(heicFixture).toColorspace("srgb").webp().toBuffer()` and assert output dimensions `> 0`; throw a descriptive fatal error if `libheif` support is missing in the runtime container.
+   - Import and re-export `assertLibheifAvailable` from `src/instrumentation.ts` (`STR-002`) rather than maintaining a second probe implementation, so startup checks and media tests share one canonical `libheif` check.
 
 ## Acceptance Criteria
 
@@ -162,4 +163,4 @@ Implement the synchronous, bounded-concurrency Cocktail Photo validation, `libhe
 
 ## Verification
 
-- Verified by `VER-003` (`home-bar-app:tests/media/photo-pipeline.test.ts`, Cases `T1`–`T8`) executed via `npm run test -- tests/media/photo-pipeline.test.ts` in `home-bar-app`.
+- Verified by `VER-003` (`home-bar-app:tests/media/photo-pipeline.test.ts` for JPEG/PNG/WebP and Cases `T2`–`T8`, executed on the host via `npm run test -- tests/media/photo-pipeline.test.ts`, plus `home-bar-app:tests/media/heic-decode.test.ts` for the HEIC portion of `T1`, executed inside the `builder` container in `VER-003` Step 5).

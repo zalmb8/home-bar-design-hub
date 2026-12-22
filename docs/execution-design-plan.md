@@ -1,12 +1,12 @@
 # Execution Design Plan (`03-execution/`)
 
-> **Status:** In progress on branch `execution-design` (branched from `main` at `fa1affb` with `ADR-001`–`ADR-004` `accepted`, `CMP-001`–`CMP-005`, `CTR-001`–`CTR-007`, and `DOM-001`–`DOM-006` `approved`, and `REV-009` `resolved` / `approved`).
+> **Status:** Complete and `status: ready` on branch `execution-design` (all 6 Epics, 6 Verification Harnesses, and 34 Stories verified by resolved `REV-010`–`REV-013`, with `REV-013` `verdict: approved` and `REV-009 D1`–`D5` answered).
 
 ## Confirmed Decisions
 
 1. **Greenfield `home-bar-app` repository (`https://github.com/zalmb8/home-bar`):** Does not exist yet; `EPC-001` establishes the canonical directory, module, migration, and Docker layout from scratch. Every `EPC`, `STR`, and `VER` declares `repos: [home-bar-app]` and qualifies target paths as `home-bar-app:<path>`.
 2. **Verification Stack (`VER-001`–`VER-006`):** **Vitest** for unit + PostgreSQL 16 / local-`MediaBlobStore` integration tests (against `docker-compose.yml`), paired with **Playwright** for mobile `360px` viewport, 4G LCP (`< 2.0s`), and Promotion Mode offline/clock/soak end-to-end verification.
-3. **Parallel Wave Structure:** 6 Epics (`EPC-001`–`EPC-006`), 6 Verification Harnesses (`VER-001`–`VER-006`), and 34 atomic Stories (`STR-001`–`STR-034`) authored in 2 waves of 3 parallel Orca worktrees (`gemini-4-neon`), followed by an independent 2-pass Ground-Level Advisory Review (`gemini-4-carbon`).
+3. **Parallel Wave Structure:** 6 Epics (`EPC-001`–`EPC-006`), 6 Verification Harnesses (`VER-001`–`VER-006`), and 34 atomic Stories (`STR-001`–`STR-034`) authored in 2 waves of 3 parallel Orca worktrees, followed by two independent Ground-Level Advisory Review passes (`REV-010`–`REV-013`).
 
 ---
 
@@ -16,7 +16,7 @@ All Wave 1 and Wave 2 Story (`STR`) and Verification (`VER`) specs **must** refe
 
 ```text
 home-bar-app:
-├── Dockerfile                           # Multi-stage node:22-trixie-slim + libvips/libheif + pg_dump (>=16), Next.js standalone
+├── Dockerfile                           # Multi-stage node:22-trixie-slim + libvips/libheif + postgresql-client-16 (PG 16), Next.js standalone
 ├── railway.toml                         # Railway deploy config with releaseCommand: "node dist/scripts/migrate.js"
 ├── docker-compose.yml                   # Local dev postgres + disposable postgres_test (port 5433) + local media volume
 ├── package.json                         # Scripts: dev, build, start, typecheck, lint, test, test:integration, test:e2e, db:migrate, cli:signout-all-cohosts, cli:revoke-all-api-tokens
@@ -153,8 +153,8 @@ home-bar-app:
 
 ### Wave 3 — Two-Pass Independent Ground-Level Advisory Review
 
-1. **Pass 1 (3 parallel review worktrees on `gemini-4-carbon`):**
-   - `rev-exec-platform`: `EPC-001`, `EPC-002`, `VER-001`–`VER-002`, `STR-001`–`STR-012`
-   - `rev-exec-media-promo`: `EPC-003`, `EPC-006`, `VER-003`, `VER-006`, `STR-013`–`STR-017`, `STR-030`–`STR-034`
-   - `rev-exec-catalog-reviews`: `EPC-004`, `EPC-005`, `VER-004`–`VER-005`, `STR-018`–`STR-029`
-2. **Parallel Fix Wave** → **Pass 2 Consolidated Ground-Level Review** (verifying all `REV-009 D1`–`D5` answered, zero path/signature contradictions across `home-bar-app:`, and zero edits to approved `02-logical/` docs) → promote all `EPC`/`STR`/`VER` to `status: ready` → `make validate-strict && make check && make check-diff BASE=main` → PR to `main`.
+1. **Pass 1 (3 parallel independent review worktrees):**
+   - `rev-exec-platform`: `EPC-001`, `EPC-002`, `VER-001`–`VER-002`, `STR-001`–`STR-012` (`REV-010`)
+   - `rev-exec-media-promo`: `EPC-003`, `EPC-006`, `VER-003`, `VER-006`, `STR-013`–`STR-017`, `STR-030`–`STR-034` (`REV-011`)
+   - `rev-exec-catalog-reviews`: `EPC-004`, `EPC-005`, `VER-004`–`VER-005`, `STR-018`–`STR-029` (`REV-012`)
+2. **Parallel Fix Wave** → **Pass 2 Consolidated Ground-Level Review (`REV-013`)** (verifying all `REV-009 D1`–`D5` answered, zero path/signature contradictions across `home-bar-app:`, and zero edits to approved `02-logical/` docs) → promote all 46 `EPC`/`STR`/`VER` entities to `status: ready` → `make validate-strict && make check && make check-diff BASE=main` → PR to `main`.

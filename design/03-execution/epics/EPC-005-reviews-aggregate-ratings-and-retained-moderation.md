@@ -3,9 +3,9 @@ id: EPC-005
 type: epc
 title: "Reviews, Aggregate Ratings, and Retained Moderation"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   implements: [CMP-003, CTR-005, DOM-005]

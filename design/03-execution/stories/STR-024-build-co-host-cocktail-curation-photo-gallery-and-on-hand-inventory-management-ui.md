@@ -3,9 +3,9 @@ id: STR-024
 type: str
 title: "Build Co-Host Cocktail Curation, Photo Gallery, and On-Hand Inventory Management UI"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-004]

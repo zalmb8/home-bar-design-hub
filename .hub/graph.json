@@ -1248,9 +1248,9 @@
       "type": "epc",
       "title": "Repo Foundation, Shared Runtime, and Operational Tooling",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/epics/EPC-001-repo-foundation-shared-runtime-and-operational-tooling.md",
       "links": {
         "implements": [
@@ -1299,9 +1299,9 @@
       "type": "epc",
       "title": "Access, Identity, Device Pairing, and API Tokens",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/epics/EPC-002-access-identity-device-pairing-and-api-tokens.md",
       "links": {
         "implements": [
@@ -1353,9 +1353,9 @@
       "type": "epc",
       "title": "Gated Media Pipeline, Streaming, and Portable Export",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/epics/EPC-003-gated-media-pipeline-streaming-and-portable-export.md",
       "links": {
         "implements": [
@@ -1402,9 +1402,9 @@
       "type": "epc",
       "title": "Catalog, Recipes, Photo Gallery, and On-Hand Inventory",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/epics/EPC-004-catalog-recipes-photo-gallery-and-on-hand-inventory.md",
       "links": {
         "implements": [
@@ -1456,9 +1456,9 @@
       "type": "epc",
       "title": "Reviews, Aggregate Ratings, and Retained Moderation",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/epics/EPC-005-reviews-aggregate-ratings-and-retained-moderation.md",
       "links": {
         "implements": [
@@ -1506,9 +1506,9 @@
       "type": "epc",
       "title": "Promotion Mode Engine and Unattended Display Client",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/epics/EPC-006-promotion-mode-engine-and-unattended-display-client.md",
       "links": {
         "implements": [
@@ -2402,7 +2402,7 @@
       "type": "rev",
       "title": "Review Ground-Level Execution Design Pass 2",
       "altitude": "execution",
-      "status": "open",
+      "status": "resolved",
       "owner": "@zalmb8",
       "updated": "2026-12-21",
       "path": "design/governance/reviews/REV-013-review-ground-level-execution-design-pass-2.md",
@@ -2457,7 +2457,7 @@
         ]
       },
       "reverse_links": {},
-      "verdict": "changes_requested"
+      "verdict": "approved"
     },
     "RFC-001": {
       "id": "RFC-001",
@@ -2571,9 +2571,9 @@
       "type": "str",
       "title": "Scaffold Next.js Standalone Monolith, Dockerfile with libheif, and Local Postgres Stack",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-001-scaffold-next-js-standalone-monolith-dockerfile-with-libheif-and-local-postgres-stack.md",
       "links": {
         "parent": [
@@ -2612,9 +2612,9 @@
       "type": "str",
       "title": "Implement Fail-Fast Environment Validation, Drizzle PG Pool, and Startup Instrumentation",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-002-implement-fail-fast-environment-validation-drizzle-pg-pool-and-startup-instrumentation.md",
       "links": {
         "parent": [
@@ -2655,9 +2655,9 @@
       "type": "str",
       "title": "Implement Shared HTTP Error Envelope, Strict Pagination, Headers, Cookies, and OpenAPI Registry",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-003-implement-shared-http-error-envelope-strict-pagination-headers-cookies-and-openapi-registry.md",
       "links": {
         "parent": [
@@ -2697,9 +2697,9 @@
       "type": "str",
       "title": "Implement Provider-Agnostic MediaBlobStore Adapters and Media Deletion Outbox Schema",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-004-implement-provider-agnostic-mediablobstore-adapters-and-media-deletion-outbox-schema.md",
       "links": {
         "parent": [
@@ -2738,9 +2738,9 @@
       "type": "str",
       "title": "Implement Emergency Revocation CLI Entrypoints and Offline Raw Backup Script",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-005-implement-emergency-revocation-cli-entrypoints-and-offline-raw-backup-script.md",
       "links": {
         "parent": [
@@ -2781,9 +2781,9 @@
       "type": "str",
       "title": "Define Access and Identity Drizzle Schema, Indexes, and Idempotent Policy Bootstrap",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-006-define-access-and-identity-drizzle-schema-indexes-and-idempotent-policy-bootstrap.md",
       "links": {
         "parent": [
@@ -2824,9 +2824,9 @@
       "type": "str",
       "title": "Implement HKDF Cryptography, Stateless Entry Tokens, and 1350s Bucketed Rolling QR Minting",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-007-implement-hkdf-cryptography-stateless-entry-tokens-and-1350s-bucketed-rolling-qr-minting.md",
       "links": {
         "parent": [
@@ -2867,9 +2867,9 @@
       "type": "str",
       "title": "Implement Google OIDC PKCE Flow, Profile Upsert, and Out-of-Tx Avatar Handoff",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-008-implement-google-oidc-pkce-flow-profile-upsert-and-out-of-tx-avatar-handoff.md",
       "links": {
         "parent": [
@@ -2906,9 +2906,9 @@
       "type": "str",
       "title": "Implement Centralized Auth Middleware, Multi-Cookie Precedence, Hybrid Rate Limits, and Idempotency",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-009-implement-centralized-auth-middleware-multi-cookie-precedence-hybrid-rate-limits-and-idempotency.md",
       "links": {
         "parent": [
@@ -2949,9 +2949,9 @@
       "type": "str",
       "title": "Implement Entry Redirects, House Code, Invite Link, and Display Pairing Route Handlers",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-010-implement-entry-redirects-house-code-invite-link-and-display-pairing-route-handlers.md",
       "links": {
         "parent": [
@@ -2990,9 +2990,9 @@
       "type": "str",
       "title": "Implement Co-Host API Token Management, Two-Step Guest Purge, and Gated OpenAPI Routes",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-011-implement-co-host-api-token-management-two-step-guest-purge-and-gated-openapi-routes.md",
       "links": {
         "parent": [
@@ -3033,9 +3033,9 @@
       "type": "str",
       "title": "Build Locked House Code Gate, Guest Access, Paired Displays, and API Token Management UI",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-012-build-locked-house-code-gate-guest-access-paired-displays-and-api-token-management-ui.md",
       "links": {
         "parent": [
@@ -3075,9 +3075,9 @@
       "type": "str",
       "title": "Implement Bounded-Concurrency Cocktail Photo Pipeline with libheif and Sharp Semaphore",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-013-implement-bounded-concurrency-cocktail-photo-pipeline-with-libheif-and-sharp-semaphore.md",
       "links": {
         "parent": [
@@ -3118,9 +3118,9 @@
       "type": "str",
       "title": "Implement SSRF-Safe Out-of-Transaction Google Avatar Ingestion Service",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-014-implement-ssrf-safe-out-of-transaction-google-avatar-ingestion-service.md",
       "links": {
         "parent": [
@@ -3159,9 +3159,9 @@
       "type": "str",
       "title": "Implement Transactional Media Deletion Outbox Drain and 24-Hour Orphan Blob Sweeper",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-015-implement-transactional-media-deletion-outbox-drain-and-24-hour-orphan-blob-sweeper.md",
       "links": {
         "parent": [
@@ -3199,9 +3199,9 @@
       "type": "str",
       "title": "Implement Same-Origin Gated Media Streaming Routes with Auth-Before-ETag and Display Scope Checks",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-016-implement-same-origin-gated-media-streaming-routes-with-auth-before-etag-and-display-scope-checks.md",
       "links": {
         "parent": [
@@ -3241,9 +3241,9 @@
       "type": "str",
       "title": "Implement Single-Pass Streaming Portable Backup Export Route and Co-Host Export UI",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-017-implement-single-pass-streaming-portable-backup-export-route-and-co-host-export-ui.md",
       "links": {
         "parent": [
@@ -3284,9 +3284,9 @@
       "type": "str",
       "title": "Define Catalog and Inventory Drizzle Schema, Composite FKs, Partial Hero Index, and pg_trgm Indexes",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-018-define-catalog-and-inventory-drizzle-schema-composite-fks-partial-hero-index-and-pg-trgm-indexes.md",
       "links": {
         "parent": [
@@ -3327,9 +3327,9 @@
       "type": "str",
       "title": "Implement Live Makeable Computation, Brand-Name Search Semantics, and CTR-003 In-Process Projections",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-019-implement-live-makeable-computation-brand-name-search-semantics-and-ctr-003-in-process-projections.md",
       "links": {
         "parent": [
@@ -3372,9 +3372,9 @@
       "type": "str",
       "title": "Implement Catalog Viewer Read Routes for Cocktails, Ingredients, and Stocked Bottles",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-020-implement-catalog-viewer-read-routes-for-cocktails-ingredients-and-stocked-bottles.md",
       "links": {
         "parent": [
@@ -3416,9 +3416,9 @@
       "type": "str",
       "title": "Implement Cocktail, Ingredient, and Stocked Bottle Mutation Routes with Deletion Race Guards",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-021-implement-cocktail-ingredient-and-stocked-bottle-mutation-routes-with-deletion-race-guards.md",
       "links": {
         "parent": [
@@ -3461,9 +3461,9 @@
       "type": "str",
       "title": "Implement Cocktail Photo Gallery Routes with Out-of-Tx Upload and Atomic Hero Auto-Promotion",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-022-implement-cocktail-photo-gallery-routes-with-out-of-tx-upload-and-atomic-hero-auto-promotion.md",
       "links": {
         "parent": [
@@ -3506,9 +3506,9 @@
       "type": "str",
       "title": "Build Mobile-First Catalog Viewer and Cocktail Detail UI",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-023-build-mobile-first-catalog-viewer-and-cocktail-detail-ui.md",
       "links": {
         "parent": [
@@ -3548,9 +3548,9 @@
       "type": "str",
       "title": "Build Co-Host Cocktail Curation, Photo Gallery, and On-Hand Inventory Management UI",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-024-build-co-host-cocktail-curation-photo-gallery-and-on-hand-inventory-management-ui.md",
       "links": {
         "parent": [
@@ -3592,9 +3592,9 @@
       "type": "str",
       "title": "Define Reviews and Retained Moderation Hides Drizzle Schema with ON DELETE RESTRICT",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-025-define-reviews-and-retained-moderation-hides-drizzle-schema-with-on-delete-restrict.md",
       "links": {
         "parent": [
@@ -3634,9 +3634,9 @@
       "type": "str",
       "title": "Implement CTR-005 In-Process Review, Rating, High-Rater, and Export Projections",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-026-implement-ctr-005-in-process-review-rating-high-rater-and-export-projections.md",
       "links": {
         "parent": [
@@ -3678,9 +3678,9 @@
       "type": "str",
       "title": "Implement Review List, Author Upsert, and Self-Delete Routes Preserving Retained Hides",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-027-implement-review-list-author-upsert-and-self-delete-routes-preserving-retained-hides.md",
       "links": {
         "parent": [
@@ -3722,9 +3722,9 @@
       "type": "str",
       "title": "Implement Moderation Queue, Soft-Hide, Retained-Hide Clearance, Hard-Delete, and Step-1 Guest Purge Routes",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-028-implement-moderation-queue-soft-hide-retained-hide-clearance-hard-delete-and-step-1-guest-purge-routes.md",
       "links": {
         "parent": [
@@ -3765,9 +3765,9 @@
       "type": "str",
       "title": "Build Cocktail Review Form and Co-Host Moderation Dashboard UI",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-029-build-cocktail-review-form-and-co-host-moderation-dashboard-ui.md",
       "links": {
         "parent": [
@@ -3808,9 +3808,9 @@
       "type": "str",
       "title": "Define Promotion Mode Settings and Overrides Drizzle Schema and CTR-006 In-Process Projections",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-030-define-promotion-mode-settings-and-overrides-drizzle-schema-and-ctr-006-in-process-projections.md",
       "links": {
         "parent": [
@@ -3850,9 +3850,9 @@
       "type": "str",
       "title": "Implement Promotion Deck Assembly, Strong ETag Check-In, Zero-Token Preview, and Settings Routes",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-031-implement-promotion-deck-assembly-strong-etag-check-in-zero-token-preview-and-settings-routes.md",
       "links": {
         "parent": [
@@ -3894,9 +3894,9 @@
       "type": "str",
       "title": "Implement Promotion Display Offline Cache, Clock Watchdog, and Polling Resilience Engine",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-032-implement-promotion-display-offline-cache-clock-watchdog-and-polling-resilience-engine.md",
       "links": {
         "parent": [
@@ -3937,9 +3937,9 @@
       "type": "str",
       "title": "Build Unattended Promotion Mode Slideshow UI with Recycled 2-Slot DOM and Pairing Screen",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-033-build-unattended-promotion-mode-slideshow-ui-with-recycled-2-slot-dom-and-pairing-screen.md",
       "links": {
         "parent": [
@@ -3981,9 +3981,9 @@
       "type": "str",
       "title": "Build Co-Host Promotion Mode Settings and Zero-Token Deck Preview UI",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/stories/STR-034-build-co-host-promotion-mode-settings-and-zero-token-deck-preview-ui.md",
       "links": {
         "parent": [
@@ -4075,9 +4075,9 @@
       "type": "ver",
       "title": "Foundation Runtime Health, CLI Revocation, and Raw Backup Verification",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/verification/VER-001-foundation-runtime-health-cli-revocation-and-raw-backup-verification.md",
       "links": {
         "parent": [
@@ -4120,9 +4120,9 @@
       "type": "ver",
       "title": "Access, Identity, Pairing, and API Token Security Verification",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/verification/VER-002-access-identity-pairing-and-api-token-security-verification.md",
       "links": {
         "parent": [
@@ -4167,9 +4167,9 @@
       "type": "ver",
       "title": "Gated Media Pipeline, Delivery, and Portable Export Verification",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/verification/VER-003-gated-media-pipeline-delivery-and-portable-export-verification.md",
       "links": {
         "parent": [
@@ -4212,9 +4212,9 @@
       "type": "ver",
       "title": "Catalog, Inventory, Brand Search, and Photo Gallery Concurrency Verification",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/verification/VER-004-catalog-inventory-brand-search-and-photo-gallery-concurrency-verification.md",
       "links": {
         "parent": [
@@ -4259,9 +4259,9 @@
       "type": "ver",
       "title": "Reviews, Aggregate Ratings, and Retained Moderation Verification",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/verification/VER-005-reviews-aggregate-ratings-and-retained-moderation-verification.md",
       "links": {
         "parent": [
@@ -4304,9 +4304,9 @@
       "type": "ver",
       "title": "Promotion Mode Freshness, QR Watchdog, and 8-Hour Display Soak Verification",
       "altitude": "execution",
-      "status": "draft",
+      "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-21",
       "path": "design/03-execution/verification/VER-006-promotion-mode-freshness-qr-watchdog-and-8-hour-display-soak-verification.md",
       "links": {
         "parent": [

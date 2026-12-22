@@ -3,9 +3,9 @@ id: EPC-006
 type: epc
 title: "Promotion Mode Engine and Unattended Display Client"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   implements: [CMP-004, CTR-006, DOM-006]

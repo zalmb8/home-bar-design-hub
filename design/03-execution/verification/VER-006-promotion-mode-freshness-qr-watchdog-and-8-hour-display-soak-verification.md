@@ -3,9 +3,9 @@ id: VER-006
 type: ver
 title: "Promotion Mode Freshness, QR Watchdog, and 8-Hour Display Soak Verification"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-006]
@@ -33,15 +33,16 @@ Tests execute inside `home-bar-app` using **Vitest** (matching `STR-001`'s `unit
 # Repo: home-bar-app
 # 1. Start local PostgreSQL 16 test database and apply Drizzle migrations
 docker compose up -d --wait postgres_test
-export TEST_DATABASE_URL="postgres://homebar:homebar@127.0.0.1:5433/homebar_test"
+export TEST_DATABASE_URL="postgresql://homebar:homebar@127.0.0.1:5433/homebar_test"
 export DATABASE_URL="$TEST_DATABASE_URL"
+export APP_ENV=test
 export APP_ORIGIN="http://127.0.0.1:3000"
-export APP_SIGNING_SECRET="test-only-signing-secret-0123456789abcdef"
+export APP_SIGNING_SECRET="0000000000000000000000000000000000000000000000000000000000000001"
 export GOOGLE_CLIENT_ID="test-client-id"
 export GOOGLE_CLIENT_SECRET="test-client-secret"
-export COHOST_ALLOWLIST="cohost@example.test"
+export COHOST_ALLOWLIST="cohost@example.com"
 export COHOST_SESSION_GENERATION=1 API_TOKEN_GENERATION=1
-export MEDIA_STORE_MODE=local LOCAL_MEDIA_DIR="./.local-media-test"
+export MEDIA_STORE_MODE=local LOCAL_MEDIA_DIR="$(mktemp -d)"
 export TRUSTED_PROXY_IP_HEADER=x-forwarded-for
 DATABASE_URL="$TEST_DATABASE_URL" npm run db:migrate
 
@@ -60,7 +61,7 @@ DATABASE_URL="$TEST_DATABASE_URL" npx playwright test --project=mobile-360 tests
 
 **Server, sessions, and clocks:**
 
-- **Server:** `STR-001`'s Playwright `webServer` builds and starts the production standalone server (`npm run build`, then `node .next/standalone/server.js`) with `DATABASE_URL="$TEST_DATABASE_URL"` and the env above, waiting on `/api/health` before any spec runs.
+- **Server:** `STR-001`'s Playwright `webServer` builds and starts the production standalone server (`npm run build`, then `node .next/standalone/server.js`) with `DATABASE_URL="$TEST_DATABASE_URL"` and the exported `APP_SIGNING_SECRET`, `COHOST_ALLOWLIST`, and `LOCAL_MEDIA_DIR` above, waiting on `/robots.txt` before any spec runs.
 - **Sessions:** helpers in `tests/promotion/support/` seed a Co-Host `UserProfile` and session row in `postgres_test` and set `hb_identity`; a paired display is created through the real pairing API (`POST /pairings`, Co-Host approval, `claim`).
 - **Server clock (`T6`):** the integration test injects `deps.clock` (`nowUnix`) into `STR-031`'s deck handler.
 - **Soak clock (`T22`):** `page.clock` moves only browser time, so `T22` serves the deck and media through `page.route` interception, deriving `serverTime` and `qrTokenExpiresAt` (`1350s` buckets) from the page's virtual `Date.now()`. It runs with `serviceWorkers: "block"` so interception sees every request. Real-route coverage stays with `T6`, `T18`, and the real-time soak.

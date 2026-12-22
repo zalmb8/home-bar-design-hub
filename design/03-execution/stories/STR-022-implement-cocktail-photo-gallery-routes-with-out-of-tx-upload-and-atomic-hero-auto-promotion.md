@@ -3,9 +3,9 @@ id: STR-022
 type: str
 title: "Implement Cocktail Photo Gallery Routes with Out-of-Tx Upload and Atomic Hero Auto-Promotion"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-004]
@@ -49,7 +49,7 @@ Implement `CMP-002` / `CTR-004`'s sole external HTTP and OpenAPI 3.1 Cocktail Ph
 ## Implementation Details
 
 1. **Authorization, CSRF, Rate Limits & Idempotency (`CTR-004`, `STR-009`):**
-   - All four routes allow `COHOST_BROWSER` and `API_TOKEN` with `requiredApiTokenScope: "write"` (`write` or `admin`; `read` → `403 API_TOKEN_INSUFFICIENT_SCOPE`; Bar Guest → `403 FORBIDDEN_COHOST_REQUIRED`; sole active `DISPLAY_SESSION` → `403 FORBIDDEN_SCOPE` after `401 DISPLAY_SESSION_*`; cookie CSRF mismatch → `400 BAD_REQUEST` `csrf_origin_mismatch`).
+   - All four routes allow `COHOST_BROWSER` and `API_TOKEN` with `requiredApiTokenScope: "write"` and **`isCoHostOnly: true`** (`write` or `admin`; `read` → `403 API_TOKEN_INSUFFICIENT_SCOPE`; Bar Guest including `BAR_GUEST_AUTH_LOCKED` → `403 FORBIDDEN_COHOST_REQUIRED`; sole active `DISPLAY_SESSION` → `403 FORBIDDEN_SCOPE` after `401 DISPLAY_SESSION_*`; cookie CSRF mismatch → `400 BAD_REQUEST` `csrf_origin_mismatch`).
    - Rate-limit buckets (`STR-009`):
      - `POST .../photos`: `rateLimitBucket: "photo_upload"` (`10 uploads / min` keyed by `apiTokenId` or Co-Host `userProfileId`).
      - `PATCH`, `PUT .../order`, `DELETE`: `rateLimitBucket: "api_mutation"` (`30 req / min`, burst `10` per `apiTokenId`).

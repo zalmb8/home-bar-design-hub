@@ -3,9 +3,9 @@ id: STR-011
 type: str
 title: "Implement Co-Host API Token Management, Two-Step Guest Purge, and Gated OpenAPI Routes"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-002]
@@ -32,7 +32,7 @@ Implement `COHOST_BROWSER`-only API Token CRUD and revocation (`/api/v1/tokens*`
 
 - Step-1 bulk Review and retained-hide hard-deletion (`DELETE /api/v1/moderation/users/{userId}/reviews?confirm=true`) and `getUserReviewAndHideCounts` implementation (owned by `EPC-005` / `CMP-003`).
 - `media_deletion_outbox` worker/drain implementation (owned by `EPC-003` / `CMP-005`).
-- Emergency CLI revocation (`homebar auth revoke-all-api-tokens`, owned by `EPC-001` / `STR-005`) and startup `API_TOKEN_GENERATION` reconciliation (owned by `STR-006`).
+- Emergency CLI revocation (`homebar auth revoke-all-api-tokens`, owned by `EPC-001` / `STR-005`) and startup `API_TOKEN_GENERATION` reconciliation (owned by `STR-007`).
 - Co-Host API Token Management UI (owned by `STR-012`).
 
 ## Target Files / Modules
@@ -69,7 +69,7 @@ Implement `COHOST_BROWSER`-only API Token CRUD and revocation (`/api/v1/tokens*`
    - **`DELETE /api/v1/tokens` (`200 OK`, idempotent):**
      - Updates all rows `WHERE revoked_at IS NULL` to `revoked_at = now, revoked_reason = 'revoke_all'`, returns `200 OK` `{ revokedCount, revokedAt }`.
 2. **Step-2 Explicit Two-Step Guest `UserProfile` Purge (`DELETE /api/v1/users/[userId]?confirm=true`, `DOM-001` Invariant 7, `REV-002 [D6]`):**
-   - Authorization: `allowedPrincipals: ["COHOST_BROWSER", "API_TOKEN"]`, `requiredApiTokenScope: "admin"`.
+   - Authorization: `allowedPrincipals: ["COHOST_BROWSER", "API_TOKEN"]`, `requiredApiTokenScope: "admin"`, `isCoHostOnly: true`, `isPromotionRoute: false`, `failureMode: "api_json"`.
    - Validate `userId` UUIDv7 syntax (`400 BAD_REQUEST` if malformed).
    - Require query parameter `confirm === "true"`; if absent or any other value, return **`409 CONFIRMATION_REQUIRED`** (`details: { requiredField: "confirm", impact: "permanently_purges_guest_profile_sessions_and_avatar" }`).
    - Execute inside a single ACID PostgreSQL transaction (`db.transaction(async (tx) => { ... })`):

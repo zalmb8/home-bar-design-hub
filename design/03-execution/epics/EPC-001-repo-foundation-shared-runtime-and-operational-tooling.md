@@ -3,9 +3,9 @@ id: EPC-001
 type: epc
 title: "Repo Foundation, Shared Runtime, and Operational Tooling"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   implements: [CMP-001, CMP-005, CTR-002, CTR-007]
@@ -22,7 +22,7 @@ Establish the greenfield `home-bar-app` repository (`https://github.com/zalmb8/h
 ## Scope
 **In Scope:**
 
-- Greenfield monolith repository layout, TypeScript `strict` configuration, Next.js App Router (`output: "standalone"`), React 19, Tailwind CSS, `360px`+ mobile-first root shell, `public/robots.txt` (`Disallow: /`), Vitest + Playwright test harnesses, multi-stage `Dockerfile` (`node:22-trixie-slim` + `libvips` + `libheif` + `postgresql-client` >= 16), `railway.toml` release migration, and local PostgreSQL 16 `docker-compose.yml` (`STR-001`, answering the foundation slice of `REV-009 [D1]`).
+- Greenfield monolith repository layout, TypeScript `strict` configuration, Next.js App Router (`output: "standalone"`), React 19, Tailwind CSS, `360px`+ mobile-first root shell, `public/robots.txt` (`Disallow: /`), Vitest + Playwright test harnesses, multi-stage `Dockerfile` (`node:22-trixie-slim` + `libvips` + `libheif` + `postgresql-client-16` matching PostgreSQL major version 16), `railway.toml` release migration, and local PostgreSQL 16 `docker-compose.yml` (`STR-001`, answering the foundation slice of `REV-009 [D1]`).
 - Fail-fast Zod environment validation (`src/env.ts` with fail-closed `COHOST_ALLOWLIST` default and `getEnv()` accessor), lazy Drizzle + `pg` connection pool (`<= 3s` statement timeout) and `src/db/schema/index.ts` barrel, global privacy/correlation `src/middleware.ts` (`X-Robots-Tag: noindex, nofollow`, `X-Request-Id`, HSTS), startup `src/instrumentation.ts` (`libheif` HEIC decode self-check + startup/shutdown hook registry consumed by `STR-007` and `STR-015`), and `GET /api/health` (`STR-002`).
 - Shared `ADR-004` HTTP error envelope and full 34-code error taxonomy (including `400 BAD_REQUEST` `csrf_origin_mismatch` per `REV-009 [G3]`, `401 DISPLAY_SESSION_*` vs. `403 FORBIDDEN_SCOPE` / `403 PROMOTION_DISPLAY_REQUIRED` per `REV-002 [D5]`, `403 API_TOKEN_*`, and `409 CONFIRMATION_REQUIRED` / `CONFLICT`), strict `limit` (`1..100`) / `offset` (`>= 0`) pagination (`422`, never clamped), caching/rate-limit header helpers, `serializeSetCookie` / `serializeClearCookie` helpers, and shared Zod-to-OpenAPI 3.1.0 registry plus route manifest (`STR-003`).
 - Provider-agnostic `MediaBlobStore` interface (`put`, `getStream`, `delete`, `listPrefix`), private Cloudflare R2 (`@aws-sdk/client-s3`) and LocalFs adapters, and the `media_deletion_outbox` Drizzle schema + its SQL migration (`STR-004`).

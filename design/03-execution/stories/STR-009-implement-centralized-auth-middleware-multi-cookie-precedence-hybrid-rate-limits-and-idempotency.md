@@ -3,9 +3,9 @@ id: STR-009
 type: str
 title: "Implement Centralized Auth Middleware, Multi-Cookie Precedence, Hybrid Rate Limits, and Idempotency"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-002]
@@ -68,7 +68,7 @@ Implement `CMP-001`'s centralized default-deny request authentication and author
 
        A browser principal is never charged `api_read` / `api_mutation`, even when the route names that bucket.
      - Export `peekLruQuota(bucket, key)` (reports without consuming) and `consumeLruQuota(bucket, key)` (consumes one), both returning `RateLimitDecision = { allowed, limit, remaining, resetUnixSeconds, retryAfterSeconds, bucket }`, where `bucket` is any name in the table. They share one store with the middleware. `STR-017` calls `peek`, then takes its `max 1` export lock (a `503` there consumes nothing), then `consume`.
-     - Callers put `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` (from `auth.rateLimitHeaders`) on `2xx` programmatic responses; rejections add `Retry-After`, `X-RateLimit-Remaining: 0`, and `429 RATE_LIMITED` (`details: { retryAfterSeconds, bucket }`).
+     - `auth.rateLimitHeaders` is `{}` whenever no quota applies to the caller, and otherwise holds `{ "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset" }` built via `STR-003`'s `applyRateLimitHeaders` (using `resetUnixSeconds`). Callers pass `auth.rateLimitHeaders` directly to `buildApiJsonHeaders` / `buildConditionalJsonHeaders` / `buildGatedMediaHeaders` on `2xx` responses; rejections add `Retry-After`, `X-RateLimit-Remaining: 0`, and `429 RATE_LIMITED` (`details: { retryAfterSeconds, bucket }`).
    - **Non-Blocking Conditional Timestamp Throttling (`ADR-004` §3.3):**
      - Maintain small in-process `Map<string, number>` caches (`lastPersistedMs`) to avoid unnecessary DB round-trips, backed by restart-safe conditional SQL guards executed fire-and-forget inside `try/catch` (logging a structured warning on DB contention without failing `2xx` responses):
        - `touchApiTokenLastUsed(id, currentLastUsedAt, now)`: immediate when `currentLastUsedAt === null`, else throttle `>= 300s` (`5m`) via `WHERE id = $id AND (last_used_at IS NULL OR last_used_at < $nowMinus5m)`.

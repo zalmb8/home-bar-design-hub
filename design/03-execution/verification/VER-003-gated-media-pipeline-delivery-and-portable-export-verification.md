@@ -3,9 +3,9 @@ id: VER-003
 type: ver
 title: "Gated Media Pipeline, Delivery, and Portable Export Verification"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-003]
@@ -33,19 +33,20 @@ Tests run inside `home-bar-app` using **Vitest** (`unit` and `integration` proje
 # Repo: home-bar-app
 # 1. Start the disposable test database and set the full test environment
 docker compose up -d --wait postgres_test
-export TEST_DATABASE_URL="postgres://homebar:homebar@127.0.0.1:5433/homebar_test"
+export TEST_DATABASE_URL="postgresql://homebar:homebar@127.0.0.1:5433/homebar_test"
 export DATABASE_URL="$TEST_DATABASE_URL"
+export APP_ENV=test
 export APP_ORIGIN="http://127.0.0.1:3000"
-export APP_SIGNING_SECRET="test-only-signing-secret-0123456789abcdef"
+export APP_SIGNING_SECRET="0000000000000000000000000000000000000000000000000000000000000001"
 export GOOGLE_CLIENT_ID="test-client-id"
 export GOOGLE_CLIENT_SECRET="test-client-secret"
-export COHOST_ALLOWLIST="cohost@example.test"
+export COHOST_ALLOWLIST="cohost@example.com"
 export COHOST_SESSION_GENERATION=1 API_TOKEN_GENERATION=1
-export MEDIA_STORE_MODE=local LOCAL_MEDIA_DIR="./.local-media-test"
+export MEDIA_STORE_MODE=local LOCAL_MEDIA_DIR="$(mktemp -d)"
 export TRUSTED_PROXY_IP_HEADER=x-forwarded-for
 DATABASE_URL="$TEST_DATABASE_URL" npm run db:migrate
 
-# 2. Unit suites: photo pipeline and SSRF (T1 HEIC needs step 5 unless the host sharp has libheif)
+# 2. Host unit suites: JPEG/PNG/WebP photo pipeline (T1 non-HEIC + T2-T8) and SSRF avatar ingest (T9-T13)
 npm run test -- tests/media/photo-pipeline.test.ts tests/media/avatar-ingest.test.ts
 
 # 3. PostgreSQL 16 + LocalFs integration suites
@@ -54,15 +55,15 @@ DATABASE_URL="$TEST_DATABASE_URL" npm run test:integration -- tests/media/outbox
 # 4. Playwright 360px Co-Host Export UI
 DATABASE_URL="$TEST_DATABASE_URL" npx playwright test --project=mobile-360 tests/media/export-ui.e2e.spec.ts
 
-# 5. In-container HEIC: T1 in the builder stage (dev dependencies + libvips/libheif)
+# 5. In-container HEIC: HEIC part of T1 in the builder stage (dev dependencies + libvips/libheif)
 docker build --target builder -t home-bar-app:ver003-builder .
-docker run --rm home-bar-app:ver003-builder npx vitest run tests/media/photo-pipeline.test.ts -t "T1"
+docker run --rm home-bar-app:ver003-builder npx vitest run tests/media/heic-decode.test.ts
 
 # 6. In-container HEIC: the production image must boot (startup runs assertLibheifAvailable())
 docker build -t home-bar-app:ver003 .
 docker run -d --name ver003-probe -p 3900:3000 --add-host=host.docker.internal:host-gateway \
-  -e DATABASE_URL="postgres://homebar:homebar@host.docker.internal:5433/homebar_test" \
-  -e APP_ORIGIN -e APP_SIGNING_SECRET -e GOOGLE_CLIENT_ID -e GOOGLE_CLIENT_SECRET \
+  -e DATABASE_URL="postgresql://homebar:homebar@host.docker.internal:5433/homebar_test" \
+  -e APP_ENV=test -e APP_ORIGIN -e APP_SIGNING_SECRET -e GOOGLE_CLIENT_ID -e GOOGLE_CLIENT_SECRET \
   -e COHOST_ALLOWLIST -e COHOST_SESSION_GENERATION -e API_TOKEN_GENERATION \
   -e MEDIA_STORE_MODE -e ALLOW_LOCAL_MEDIA_IN_PROD=true -e LOCAL_MEDIA_DIR=/tmp/media \
   -e TRUSTED_PROXY_IP_HEADER home-bar-app:ver003
@@ -70,11 +71,12 @@ curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:3900/ap
 docker rm -f ver003-probe
 ```
 
-**Server, sessions, and HEIC scope:** `T26` relies on `STR-001`'s Playwright `webServer`, which builds and starts the production standalone server against `postgres_test`. A helper in `tests/media/support/` seeds a Co-Host `UserProfile` and session row in `postgres_test` and sets the `hb_identity` cookie on the browser context. `T1` is required to run in step 5; prebuilt host `sharp` binaries lack the HEIC decoder.
+**Server, sessions, quota isolation, and HEIC scope:** `T26` relies on `STR-001`'s Playwright `webServer`, which builds and starts the production standalone server against `postgres_test` using the exported `APP_SIGNING_SECRET`, `COHOST_ALLOWLIST`, and `LOCAL_MEDIA_DIR`. A helper in `tests/media/support/` seeds a Co-Host `UserProfile` and session row in `postgres_test` and sets the `hb_identity` cookie on the browser context. Each case in `portable-export.integration.test.ts` (`T22`–`T25`) seeds its own distinct Co-Host `userProfileId` so the `2 / 15m` `admin_export` quota never leaks across cases. The HEIC portion of `T1` lives in `tests/media/heic-decode.test.ts` and runs exclusively in step 5 inside the `builder` container (prebuilt host `sharp` binaries lack the HEIC decoder); `photo-pipeline.test.ts` covers JPEG/PNG/WebP and `T2`–`T8` on the host with zero skips.
 
 **Test Suites Owned by `VER-003`:**
 
-- `home-bar-app:tests/media/photo-pipeline.test.ts` (`T1`–`T8`)
+- `home-bar-app:tests/media/photo-pipeline.test.ts` (`T1` JPEG/PNG/WebP + `T2`–`T8`)
+- `home-bar-app:tests/media/heic-decode.test.ts` (`T1` HEIC/HEIF + `assertLibheifAvailable()`, container Step 5)
 - `home-bar-app:tests/media/avatar-ingest.test.ts` (`T9`–`T13`)
 - `home-bar-app:tests/media/outbox-and-orphan-sweeper.integration.test.ts` (`T14`–`T16`, `T27`–`T29`)
 - `home-bar-app:tests/media/media-streaming.integration.test.ts` (`T17`–`T21`)
@@ -124,6 +126,6 @@ docker rm -f ver003-probe
 ## Pass Criteria
 
 - **100% of test cases (`T1`–`T29`) pass** across Vitest unit/integration runs and Playwright `360px` UI verification with `0` failures, `0` skipped tests, and `0` unhandled promise rejections.
-- **HEIC passes in the container:** harness steps 5 (`T1`) and 6 (production image boots and `/api/health` reports `libheif: "ok"`) both succeed on `node:22-trixie-slim`.
+- **HEIC passes in the container:** harness steps 5 (`heic-decode.test.ts`) and 6 (production image boots and `/api/health` reports `libheif: "ok"`) both succeed on `node:22-trixie-slim`.
 - **Archive integrity & zero-leakage assertions pass:** Independent `tar -tzf` / gunzip extraction verifies final-member `manifest.json` SHA-256 checksums match `100%` of archive members and `0` emails, secrets, tokens, or `hiddenByApiTokenId` values appear anywhere in the backup.
 - **Memory growth & concurrency bounds pass:** Single-pass streaming export keeps the peak memory deltas above, `max 2` `sharp` semaphore returns `503` + `Retry-After: 5` under saturation, and `max 1` export lock returns `503` + `Retry-After: 30` without corrupting the active export.

@@ -3,9 +3,9 @@ id: VER-001
 type: ver
 title: "Foundation Runtime Health, CLI Revocation, and Raw Backup Verification"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-001]
@@ -34,14 +34,14 @@ All automated Vitest unit and integration suites live under `home-bar-app:tests/
 - `home-bar-app:tests/foundation/backup-raw.integration.test.ts`
 - `home-bar-app:tests/foundation/root-shell.e2e.spec.ts`
 
-Prerequisites on the host: Docker, Node.js 22, and `psql` / `pg_dump` `>= 16`.
+Prerequisites on the host: Docker, Node.js 22, and `psql` / `pg_dump` major version `16` (matching PostgreSQL 16).
 
 ```bash
 # Repo: home-bar-app
 export TEST_DATABASE_URL="postgresql://homebar:homebar@127.0.0.1:5433/homebar_test"
 export APP_ENV=test APP_ORIGIN="http://127.0.0.1:3000"
 export APP_SIGNING_SECRET="0000000000000000000000000000000000000000000000000000000000000001"
-export GOOGLE_CLIENT_ID="test-client" GOOGLE_CLIENT_SECRET="test-secret"
+export GOOGLE_CLIENT_ID="test-client" GOOGLE_CLIENT_SECRET="test-secret" COHOST_ALLOWLIST="cohost@example.com"
 export MEDIA_STORE_MODE=local LOCAL_MEDIA_DIR="$(mktemp -d)" TRUSTED_PROXY_IP_HEADER=x-forwarded-for
 
 # 1. Static checks, build with no runtime env set, and unit suite
@@ -70,14 +70,14 @@ docker run --rm -v "$PWD/tests/fixtures:/fixtures:ro" --entrypoint node home-bar
     .then(({ info }) => { if (!(info.width > 0 && info.height > 0)) process.exit(1); })
     .catch((e) => { console.error(e.message); process.exit(1); });
 "
-# 4c. Packaged CLI rejects a minting subcommand (exit 2); pg_dump is new enough
+# 4c. Packaged CLI rejects a minting subcommand (exit 2); pg_dump is major version 16
 code=0; docker run --rm --entrypoint homebar home-bar-app:ver001 auth create-token || code=$?
 test "$code" -eq 2
-docker run --rm --entrypoint pg_dump home-bar-app:ver001 --version | grep -Eq ' (1[6-9]|[2-9][0-9])\.'
+docker run --rm --entrypoint pg_dump home-bar-app:ver001 --version | grep -Eq ' 16\.'
 # 4d. Release migration, then boot and serve /api/health inside 512 MB
 CONTAINER_DB="postgresql://homebar:homebar@host.docker.internal:5433/homebar_test"
 RUN_ENV=(--add-host=host.docker.internal:host-gateway -e DATABASE_URL="$CONTAINER_DB" -e APP_ENV -e APP_ORIGIN
-  -e APP_SIGNING_SECRET -e GOOGLE_CLIENT_ID -e GOOGLE_CLIENT_SECRET -e MEDIA_STORE_MODE
+  -e APP_SIGNING_SECRET -e GOOGLE_CLIENT_ID -e GOOGLE_CLIENT_SECRET -e COHOST_ALLOWLIST -e MEDIA_STORE_MODE
   -e LOCAL_MEDIA_DIR=/tmp/media -e TRUSTED_PROXY_IP_HEADER)
 docker run --rm "${RUN_ENV[@]}" --entrypoint node home-bar-app:ver001 dist/scripts/migrate.js
 docker run -d --name ver001-mem --memory=512m -p 3100:3000 "${RUN_ENV[@]}" home-bar-app:ver001
@@ -85,6 +85,17 @@ curl --retry 30 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:3100/ap
 test "$(docker inspect -f '{{.State.OOMKilled}}' ver001-mem)" = "false"
 test "$(docker exec ver001-mem id -un)" = "nextjs"
 docker rm -f ver001-mem
+# 4e. In-container backup-raw.sh round-trip: run the image's own PG 16 backup-raw.sh and restore into PG 16 (T16-T17)
+BACKUP_OUT="$(mktemp -d)"
+docker run --rm --add-host=host.docker.internal:host-gateway -v "$BACKUP_OUT:/backups" \
+  -e DATABASE_URL="$CONTAINER_DB" -e MEDIA_STORE_MODE=local -e LOCAL_MEDIA_DIR=/tmp/media \
+  --entrypoint /app/scripts/backup-raw.sh home-bar-app:ver001 --output-dir /backups --skip-media
+tar -xzf "$BACKUP_OUT"/home-bar-raw-backup-*.tar.gz -C "$BACKUP_OUT"
+docker compose exec -T postgres_test psql -U homebar -d postgres -c "DROP DATABASE IF EXISTS homebar_container_restore; CREATE DATABASE homebar_container_restore;"
+RESTORE_URL="postgresql://homebar:homebar@127.0.0.1:5433/homebar_container_restore"
+DATABASE_URL="$RESTORE_URL" npm run db:migrate
+(cd "$BACKUP_OUT" && psql "$RESTORE_URL" --set ON_ERROR_STOP=1 -f sql/restore.sql)
+docker compose exec -T postgres_test psql -U homebar -d postgres -c "DROP DATABASE homebar_container_restore;"
 ```
 
 *Note on `T14`–`T17` (`cli-revocation.integration.test.ts` and `backup-raw.integration.test.ts`): before `EPC-002`–`EPC-006` land their migrations, the integration harness provisions the canonical 18-table SQL fixture schema (`DOM-001`–`DOM-006` + `media_deletion_outbox`) inside an isolated ephemeral PostgreSQL 16 database. Once those migrations exist, `VER-001` uses `npm run db:migrate` with zero fixture DDL. `T18` needs the real bootstrap and runs only after `STR-007`.*
@@ -96,7 +107,7 @@ docker rm -f ver001-mem
 | `T2` | `parseEnv()` / container boot with missing `DATABASE_URL`, missing or `< 256-bit` `APP_SIGNING_SECRET`, `APP_ENV=production` + `APP_ORIGIN=http://...`, or `MEDIA_STORE_MODE=r2` missing `S3_BUCKET` | Throws `EnvValidationError` / exits non-zero before serving traffic; diagnostic names only invalid variable keys and contains `0` secret values (`STR-002`, `CMP-001`). |
 | `T3` | `parseEnv()` with `COHOST_ALLOWLIST` unset, then with `" Alice@Example.com , bob@example.com "` | Unset → empty `ReadonlySet` (`size === 0`, fail-closed); populated → `Set { "alice@example.com", "bob@example.com" }`; malformed email `"not-an-email"` fails validation (`STR-002`, `NFR-001`). |
 | `T4` | Drizzle PG pool executes `SELECT pg_sleep(5)` with default `DB_STATEMENT_TIMEOUT_MS=3000` | Query terminates within `<= 3.5s` with PostgreSQL SQLSTATE `57014` (`query_canceled`) and pool remains healthy for subsequent `SELECT 1` (`STR-002`, `CMP-001`). |
-| `T5` | `GET /api/health` with healthy PostgreSQL 16, then with unreachable `DATABASE_URL` | Healthy → `200 OK`, `{ status: "ok", checks: { postgres: "ok", libheif: "ok" }, serverTime }`, `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id: req_*`; unreachable → `503 Service Unavailable`, `{ status: "degraded", checks: { postgres: "unavailable", libheif: "ok" }, serverTime }`, zero DB URLs or stack traces (`STR-002`, `ADR-001`). |
+| `T5` | `GET /api/health` with healthy PostgreSQL 16, then with unreachable `DATABASE_URL` *(host integration test stubs the cached `libheif` probe result as `"ok"` because prebuilt host `sharp` lacks HEIC; Steps 4b and 4d prove genuine in-container `libheif: "ok"`)* | Healthy → `200 OK`, `{ status: "ok", checks: { postgres: "ok", libheif: "ok" }, serverTime }`, `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `X-Request-Id: req_*`; unreachable → `503 Service Unavailable`, `{ status: "degraded", checks: { postgres: "unavailable", libheif: "ok" }, serverTime }`, zero DB URLs or stack traces (`STR-002`, `ADR-001`). |
 | `T6` | `GET /robots.txt` and `GET /` on `360px × 800px` viewport | `/robots.txt` returns `200 OK` with `User-agent: *\nDisallow: /` and `X-Robots-Tag: noindex, nofollow`; root shell renders `0px` horizontal overflow (`scrollWidth <= 360`), `<meta name="robots" content="noindex, nofollow">`, and zero Cocktail data (`STR-001`, `STR-002`, `NFR-001`, `NFR-002`). |
 | `T7` | `toErrorResponse()` invoked across exactly 34 `ApiErrorCode`s, including `csrfOriginMismatchError()`, `unauthorized("DISPLAY_SESSION_REVOKED")`, `forbidden("FORBIDDEN_SCOPE")`, `forbidden("PROMOTION_DISPLAY_REQUIRED")`, `forbidden("API_TOKEN_ACTION_FORBIDDEN", ...)`, `conflict("CONFIRMATION_REQUIRED", ...)`, `conflict("CONFLICT", ...)`, the five named `AppError` subclasses, and an unexpected `new Error("SELECT * FROM user_profiles WHERE verified_email='a@b.com'")` | Exact `ADR-004` envelope `{ error: { code, message, retryable, requestId, details } }`; `csrfOriginMismatchError()` emits `400 BAD_REQUEST` with `{ reason: "csrf_origin_mismatch" }` (never `403 FORBIDDEN_SCOPE`); every response carries `Vary: Authorization, Cookie`; `retryable === true` **only** for `429`/`500`/`503`/`504`; unknown error emits `500 INTERNAL_ERROR` containing `0` SQL/email/stack fragments (`STR-003`, `ADR-004`, `REV-009 [G3]`). |
 | `T8` | `parsePaginationParams()` with omitted params, valid `limit=25&offset=50`, and invalid inputs (`limit=0`, `limit=101`, `limit=-5`, `limit=10.5`, `limit=abc`, `offset=-1`, `offset=2.2`) | Omitted → `{ limit: 50, offset: 0 }`; valid → `{ limit: 25, offset: 50 }`; every invalid input throws `422 VALIDATION_ERROR` with `details.fields` bounds and **never** clamps (`STR-003`, `ADR-004`). |

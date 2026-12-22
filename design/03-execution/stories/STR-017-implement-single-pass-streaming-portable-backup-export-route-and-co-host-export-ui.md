@@ -3,9 +3,9 @@ id: STR-017
 type: str
 title: "Implement Single-Pass Streaming Portable Backup Export Route and Co-Host Export UI"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-003]
@@ -77,7 +77,7 @@ Implement the `COHOST_BROWSER`-only single-pass streaming `.tar.gz` portable hou
    - **Exact evaluation order (after `COHOST_BROWSER` auth & CSRF pass):**
      1. `peekLruQuota("admin_export", userProfileId)` (no consumption): if remaining `=== 0`, return **`429 RATE_LIMITED`** (`retryable: true`, `Retry-After: <secondsUntilReset>`, `X-RateLimit-Limit: 2`, `X-RateLimit-Remaining: 0`, `X-RateLimit-Reset: <unixSeconds>`, `details: { retryAfterSeconds, bucket: "admin_export" }`).
      2. Check `exportInProgress`: if `true`, return **`503 SERVICE_UNAVAILABLE`** (`retryable: true`, `Retry-After: 30`, `Cache-Control: no-store`, `details: { reason: "export_already_in_progress" }`) **without** consuming the caller's `2 / 15m` quota and without disturbing the active stream.
-     3. Acquire `exportInProgress = true`, then `consumeLruQuota("admin_export", userProfileId)`, capturing `{ limit: 2, remaining, resetUnix }` for response headers. Steps 1–3 run synchronously with no `await` between them.
+     3. Acquire `exportInProgress = true`, then `consumeLruQuota("admin_export", userProfileId)`, capturing `{ limit: 2, remaining, resetUnixSeconds }` for response headers. Steps 1–3 run synchronously with no `await` between them.
    - **Failed exports consume quota (intentional).** A DB snapshot failure or mid-stream abort after step 3 is not refunded, so a failing export cannot be retried without limit to amplify DB and R2 load. Two failures lock that Co-Host out for up to `15 minutes`.
    - Always release `exportInProgress = false` in a `finally` block upon stream completion, mid-stream error, DB pre-stream error, or `req.signal` client abort.
 

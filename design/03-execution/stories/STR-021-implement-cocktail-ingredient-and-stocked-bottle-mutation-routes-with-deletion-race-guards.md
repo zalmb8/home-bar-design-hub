@@ -3,9 +3,9 @@ id: STR-021
 type: str
 title: "Implement Cocktail, Ingredient, and Stocked Bottle Mutation Routes with Deletion Race Guards"
 altitude: execution
-status: draft
+status: ready
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-21
 repos: [home-bar-app]
 links:
   parent: [EPC-004]
@@ -102,7 +102,7 @@ Implement the `CTR-004` Cocktail, Canonical Ingredient, and Stocked Bottle mutat
           - **FK race:** an ingredient or bottle deleted between this check and the insert raises SQLSTATE `23503`. Map by constraint name: `recipe_items_ingredient_id_fkey` or `recipe_items_pinned_bottle_fk` → `422 VALIDATION_ERROR` (never `500`).
        2. Insert or update `cocktails` (mapping PostgreSQL SQLSTATE `23505` on `cocktails_name_lower_uniq` to **`409 DUPLICATE_RESOURCE`**).
        3. On `POST`, `PUT`, or `PATCH` with `recipeItems`: delete prior `recipe_items` (on update) and insert all new `recipe_items` with fresh UUIDv7 IDs.
-     - After commit, return full Cocktail detail via `STR-020` `getCocktailDetail(cocktailId, { includeTotalReviewCount })` (`201 Created` for `POST`, `200 OK` for `PUT`/`PATCH`, including `totalReviewCount` for `COHOST_BROWSER` and `API_TOKEN (admin)`).
+     - Inside the same transaction, build the full Cocktail detail response body via `STR-020` `getCocktailDetail(cocktailId, { includeTotalReviewCount }, tx)` so `withIdempotencyKey` can persist the full cached response prior to commit; send the response after commit (`201 Created` for `POST`, `200 OK` for `PUT`/`PATCH`, including `totalReviewCount` for `COHOST_BROWSER` and `API_TOKEN (admin)`).
 
 3. **Guarded Destructive Cocktail Deletion (`DELETE /api/v1/cocktails/{cocktailId}`, `REV-004 [D6]`):**
    - Parse query params strictly:
