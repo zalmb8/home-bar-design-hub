@@ -3,7 +3,7 @@ id: STR-001
 type: str
 title: "Scaffold Next.js Standalone Monolith, Dockerfile with libheif, and Local Postgres Stack"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
 updated: 2026-12-21
 repos: [home-bar-app]
