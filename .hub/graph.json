@@ -1456,9 +1456,9 @@
       "type": "epc",
       "title": "Reviews, Aggregate Ratings, and Retained Moderation",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/epics/EPC-005-reviews-aggregate-ratings-and-retained-moderation.md",
       "links": {
         "implements": [
@@ -2824,7 +2824,7 @@
       "type": "str",
       "title": "Implement HKDF Cryptography, Stateless Entry Tokens, and 1350s Bucketed Rolling QR Minting",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-007-implement-hkdf-cryptography-stateless-entry-tokens-and-1350s-bucketed-rolling-qr-minting.md",
@@ -2869,7 +2869,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-008-implement-google-oidc-pkce-flow-profile-upsert-and-out-of-tx-avatar-handoff.md",
       "links": {
         "parent": [
@@ -2906,7 +2906,7 @@
       "type": "str",
       "title": "Implement Centralized Auth Middleware, Multi-Cookie Precedence, Hybrid Rate Limits, and Idempotency",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-009-implement-centralized-auth-middleware-multi-cookie-precedence-hybrid-rate-limits-and-idempotency.md",
@@ -3118,7 +3118,7 @@
       "type": "str",
       "title": "Implement SSRF-Safe Out-of-Transaction Google Avatar Ingestion Service",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-014-implement-ssrf-safe-out-of-transaction-google-avatar-ingestion-service.md",
@@ -3284,7 +3284,7 @@
       "type": "str",
       "title": "Define Catalog and Inventory Drizzle Schema, Composite FKs, Partial Hero Index, and pg_trgm Indexes",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-018-define-catalog-and-inventory-drizzle-schema-composite-fks-partial-hero-index-and-pg-trgm-indexes.md",
@@ -3327,9 +3327,9 @@
       "type": "str",
       "title": "Implement Live Makeable Computation, Brand-Name Search Semantics, and CTR-003 In-Process Projections",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-019-implement-live-makeable-computation-brand-name-search-semantics-and-ctr-003-in-process-projections.md",
       "links": {
         "parent": [
@@ -3418,7 +3418,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-021-implement-cocktail-ingredient-and-stocked-bottle-mutation-routes-with-deletion-race-guards.md",
       "links": {
         "parent": [
@@ -3592,9 +3592,9 @@
       "type": "str",
       "title": "Define Reviews and Retained Moderation Hides Drizzle Schema with ON DELETE RESTRICT",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-025-define-reviews-and-retained-moderation-hides-drizzle-schema-with-on-delete-restrict.md",
       "links": {
         "parent": [
@@ -4075,7 +4075,7 @@
       "type": "ver",
       "title": "Foundation Runtime Health, CLI Revocation, and Raw Backup Verification",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/verification/VER-001-foundation-runtime-health-cli-revocation-and-raw-backup-verification.md",

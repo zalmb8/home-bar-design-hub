@@ -3,7 +3,7 @@ id: STR-014
 type: str
 title: "Implement SSRF-Safe Out-of-Transaction Google Avatar Ingestion Service"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]

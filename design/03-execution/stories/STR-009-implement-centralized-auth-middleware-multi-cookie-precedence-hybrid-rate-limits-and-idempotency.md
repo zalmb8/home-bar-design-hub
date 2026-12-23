@@ -3,7 +3,7 @@ id: STR-009
 type: str
 title: "Implement Centralized Auth Middleware, Multi-Cookie Precedence, Hybrid Rate Limits, and Idempotency"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
@@ -169,6 +169,7 @@ Implement `CMP-001`'s centralized default-deny request authentication and author
 | `db.transaction()` fails or times out during `BEGIN` *(routed from `STR-002` review `RES-T3`)* | Verify Drizzle ORM's `BEGIN` error handling (`drizzle-orm@0.45.4` ran `BEGIN` outside `try`, leaking the pool client on failure) and upgrade or guard transaction entry so a failed `BEGIN` cannot leak pool connections. |
 | Internal/DB schema parsing throws `ZodError`, duplicate cookie header planted, or `rateLimited()` called *(routed from `STR-003` review `SEC-N1`, `SEC-N3`, `COR-N1`)* | Use `safeParse` on internal/DB payloads (never raw `.parse()`, which `toErrorResponse` maps to unlogged `422`); verify first-wins duplicate cookies safely so a planted sibling-subdomain cookie cannot bypass auth; always pass `X-RateLimit-*` headers alongside `rateLimited()` per `ADR-004` §3.2. |
 | Drizzle `jsonb` double-parses top-level JSON strings and rejects `NULL` on `idempotency_keys.response_body` *(routed from `STR-006` review `DI-N1`)* | Enforce object bodies (or wrap non-object bodies inside an envelope object) in `withIdempotencyKey<T>` so cached responses never corrupt string values or hit `23502 NOT NULL` violations. |
+| Startup `API_TOKEN_GENERATION` reconciliation warns and continues on transient DB error *(routed from `STR-007` review `SEC-N4`)* | Request auth MUST check `deployment_gen === getEnv().API_TOKEN_GENERATION` on every API Token request so fail-closed revocation holds even if startup reconciliation skipped. |
 
 ## Verification
 - Verified by `VER-002` cases `T11` (zero credential mixing & `tok401:<ip>` strict Bearer-only increment), `T12` (route-aware multi-cookie precedence matrix including Co-Host paired browser & tablet surviving House Code rotation), `T13` (auth-before-scope `401 DISPLAY_SESSION_*` with `COALESCE(last_check_in_at, created_at)` vs. `403 FORBIDDEN_SCOPE` vs. `403 PROMOTION_DISPLAY_REQUIRED`), `T14` (`400 BAD_REQUEST` `csrf_origin_mismatch` & all 3 API Token hard bans), `T15` (per-request `COHOST_ALLOWLIST` removal & `*_GENERATION` kill switches), and `T16` (DB-backed rate limits persisting across restart, LRU `10,000` cap, `5m`/`15m` write throttling, and `24h` `Idempotency-Key` replay/conflict).

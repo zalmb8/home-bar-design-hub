@@ -5,7 +5,7 @@ title: "Implement Cocktail, Ingredient, and Stocked Bottle Mutation Routes with 
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-004]
@@ -164,6 +164,7 @@ Implement the `CTR-004` Cocktail, Canonical Ingredient, and Stocked Bottle mutat
 | `quantity` of `0.0004` or `10000` | `422 VALIDATION_ERROR`; no database error. |
 | Referenced ingredient or pinned bottle deleted between the pre-check and the `recipe_items` insert | `23503` mapped by constraint name to `422 VALIDATION_ERROR`; transaction rolls back. |
 | Cookie `POST`/`PUT`/`PATCH`/`DELETE` with mismatched `Origin` | `400 BAD_REQUEST` (`details: { reason: "csrf_origin_mismatch" }`; never `403 FORBIDDEN_SCOPE`). |
+| `updated_at` has an insert default only *(routed from `STR-018` review `DI-N1`)* | Explicitly bump `cocktails.updated_at` on `PUT`/`PATCH` including recipe-only edits (`DOM-003`), and bump `canonical_ingredients.updated_at` on ingredient `PATCH`. |
 
 ## Verification
 

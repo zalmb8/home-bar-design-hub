@@ -3,7 +3,7 @@ id: VER-001
 type: ver
 title: "Foundation Runtime Health, CLI Revocation, and Raw Backup Verification"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
@@ -50,7 +50,7 @@ npm run lint
 env -i PATH="$PATH" HOME="$HOME" npm run build
 npx vitest run --project unit tests/foundation/
 
-# 2. PostgreSQL 16 integration suite (T18 is skipped until STR-007 has landed)
+# 2. PostgreSQL 16 integration suite (all cases T1-T18 including post-restore bootstrap T18)
 docker compose up -d --wait postgres_test
 DATABASE_URL="$TEST_DATABASE_URL" npm run db:migrate
 DATABASE_URL="$TEST_DATABASE_URL" npx vitest run --project integration tests/foundation/
