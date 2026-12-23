@@ -5,7 +5,7 @@ title: "Implement HKDF Cryptography, Stateless Entry Tokens, and 1350s Bucketed 
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-002]
@@ -127,3 +127,4 @@ Implement all `CMP-001` cryptographic primitives (HKDF-SHA256 purpose-separated 
 
 ## Verification
 - Verified by `VER-002` cases `T2`, `T3` (bootstrap and reconciliation), `T4` (HKDF domain separation & cross-token rejection), `T5` (House Code canonicalization/scrypt/AES-GCM & `hb_tok_*` format/entropy), `T6` (`1350s` bucketed Rolling QR determinism, non-`DISPLAY_SESSION` `403 PROMOTION_DISPLAY_REQUIRED`, and epoch rotation), and `T7` (`getUserProfilePublic` / `getUserProfilesForExport` zero-email projection & `isAllowlistedCoHost`).
+- Also unblocks `VER-001` case `T18` (`tests/foundation/backup-raw.integration.test.ts`): replace the empty `it.skip` `T18` placeholder with real post-restore idempotent `bootstrapGuestAccessPolicy` assertions and transition `VER-001` to `done` *(routed from `VER-001` review `COR-N2`)*.
