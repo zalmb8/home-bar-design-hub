@@ -3,7 +3,7 @@ id: STR-002
 type: str
 title: "Implement Fail-Fast Environment Validation, Drizzle PG Pool, and Startup Instrumentation"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-22
 repos: [home-bar-app]
