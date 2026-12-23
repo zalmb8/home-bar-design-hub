@@ -166,6 +166,7 @@ Implement the same-origin authenticated WebP media streaming service and Next.js
 | Client disconnects mid-stream | `req.signal` abort listener calls `obj.stream.destroy()` immediately to prevent leaked R2 sockets/buffers. |
 | Calling `CTR-003` projections (`getMediaEligibility`, `listMakeableCocktailsWithHeroAndKeyIngredients`) *(routed from `STR-019` review `SEC-N2`)* | Authorize every request before calling projections, and never pass guest- or display-supplied IDs into `includeCocktailIds`. |
 | Updating OpenAPI `T24` when registering first non-`EPC-002` route *(routed from `STR-011` review `COR-N3`)* | If this is the first story after `EPC-002` to register routes in `src/lib/openapi/manifest.ts`, update `T24` in `tests/access/routes-tokens-purge-openapi.integration.test.ts` to filter its exact 19-operation assertion to `EPC-002` paths. |
+| Updating `leak-scanner.ts` `Cache-Control` rule for gated media *(routed from `VER-002` review `COR-N1`)* | `tests/access/support/leak-scanner.ts` expects `Cache-Control: no-store` on `/api/v1/*` routes (except `/api/v1/openapi.json`); if reused with gated media routes, allow `private, max-age=900, must-revalidate` for `/api/v1/media/*` alongside filtering `T24`. |
 
 ## Verification
 
