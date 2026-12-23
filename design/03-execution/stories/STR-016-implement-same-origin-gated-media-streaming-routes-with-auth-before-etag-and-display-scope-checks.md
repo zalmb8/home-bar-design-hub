@@ -3,7 +3,7 @@ id: STR-016
 type: str
 title: "Implement Same-Origin Gated Media Streaming Routes with Auth-Before-ETag and Display Scope Checks"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
@@ -167,6 +167,7 @@ Implement the same-origin authenticated WebP media streaming service and Next.js
 | Calling `CTR-003` projections (`getMediaEligibility`, `listMakeableCocktailsWithHeroAndKeyIngredients`) *(routed from `STR-019` review `SEC-N2`)* | Authorize every request before calling projections, and never pass guest- or display-supplied IDs into `includeCocktailIds`. |
 | Updating OpenAPI `T24` when registering first non-`EPC-002` route *(routed from `STR-011` review `COR-N3`)* | If this is the first story after `EPC-002` to register routes in `src/lib/openapi/manifest.ts`, update `T24` in `tests/access/routes-tokens-purge-openapi.integration.test.ts` to filter its exact 19-operation assertion to `EPC-002` paths. |
 | Updating `leak-scanner.ts` `Cache-Control` rule for gated media *(routed from `VER-002` review `COR-N1`)* | `tests/access/support/leak-scanner.ts` expects `Cache-Control: no-store` on `/api/v1/*` routes (except `/api/v1/openapi.json`); if reused with gated media routes, allow `private, max-age=900, must-revalidate` for `/api/v1/media/*` alongside filtering `T24`. |
+| Pull-based Web `ReadableStream` wrapper instead of `Readable.toWeb` *(routed from `STR-016` review `COR-N2`)* | Implemented a pull-based Web `ReadableStream` wrapper (rather than `Readable.toWeb`) because Node 22 `Readable.toWeb` triggers an `uncaughtException` on mid-stream client aborts; preserves zero-buffer backpressure and tears down `obj.stream` immediately on abort/cancel. |
 
 ## Verification
 

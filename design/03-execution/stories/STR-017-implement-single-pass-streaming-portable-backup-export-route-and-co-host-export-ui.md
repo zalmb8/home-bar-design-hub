@@ -3,7 +3,7 @@ id: STR-017
 type: str
 title: "Implement Single-Pass Streaming Portable Backup Export Route and Co-Host Export UI"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
@@ -163,6 +163,7 @@ Implement the `COHOST_BROWSER`-only single-pass streaming `.tar.gz` portable hou
 | Client cancels download mid-stream | `req.signal` aborts active R2/tar/gzip streams immediately and releases `max 1` lock. |
 | `getCatalogExportProjection` snapshot isolation, concurrent-write test, and auth ordering *(routed from `STR-019` review `DI-N1`, `DI-N2`, `SEC-N2`)* | Always authorize before calling export projections, pass a `REPEATABLE READ READ ONLY` transaction (never `READ COMMITTED`), and include a concurrent-write snapshot consistency test in the export integration suite. |
 | Exported Review timestamps & full-table review/hide export memory *(routed from `STR-026` review `DI-N2`, `RES-N1`)* | Document that whole-second ISO timestamps are accepted for portable export; include `reviews` + `review_hides` row counts in the `512 MB` and `statement_timeout` export checks. |
+| Pull-based Web `ReadableStream` wrapper & `60s` no-progress stall watchdog *(routed from `STR-017` review `COR-N6`)* | Implemented a pull-based Web `ReadableStream` wrapper (avoiding Node 22 `Readable.toWeb` abort crashes) with a `60s` no-progress idle watchdog re-armed on each pulled chunk so a stalled client cannot hold the `max 1` export lock indefinitely. |
 
 ## Verification
 
