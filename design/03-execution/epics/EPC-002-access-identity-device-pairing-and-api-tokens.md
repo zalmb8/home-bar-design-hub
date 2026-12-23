@@ -3,7 +3,7 @@ id: EPC-002
 type: epc
 title: "Access, Identity, Device Pairing, and API Tokens"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
