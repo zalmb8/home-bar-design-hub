@@ -5,7 +5,7 @@ title: "Gated Media Pipeline, Delivery, and Portable Export Verification"
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-003]
@@ -126,6 +126,6 @@ docker rm -f ver003-probe
 ## Pass Criteria
 
 - **100% of test cases (`T1`–`T29`) pass** across Vitest unit/integration runs and Playwright `360px` UI verification with `0` failures, `0` skipped tests, and `0` unhandled promise rejections.
-- **HEIC passes in the container:** harness steps 5 (`heic-decode.test.ts`) and 6 (production image boots and `/api/health` reports `libheif: "ok"`) both succeed on `node:22-trixie-slim`.
+- **HEIC passes in the container:** harness steps 5 (`heic-decode.test.ts`) and 6 (production image boots and `/api/health` reports `libheif: "ok"`) both succeed on `node:22-trixie-slim` *(also confirm `sample.heic` end-to-end through the `STR-013` pipeline on a fresh image build per `STR-013` review `COR-N4`)*.
 - **Archive integrity & zero-leakage assertions pass:** Independent `tar -tzf` / gunzip extraction verifies final-member `manifest.json` SHA-256 checksums match `100%` of archive members and `0` emails, secrets, tokens, or `hiddenByApiTokenId` values appear anywhere in the backup.
 - **Memory growth & concurrency bounds pass:** Single-pass streaming export keeps the peak memory deltas above, `max 2` `sharp` semaphore returns `503` + `Retry-After: 5` under saturation, and `max 1` export lock returns `503` + `Retry-After: 30` without corrupting the active export.

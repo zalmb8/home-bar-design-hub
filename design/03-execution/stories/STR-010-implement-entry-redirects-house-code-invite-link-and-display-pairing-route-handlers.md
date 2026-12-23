@@ -5,7 +5,7 @@ title: "Implement Entry Redirects, House Code, Invite Link, and Display Pairing 
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-22
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-002]
@@ -111,6 +111,7 @@ Every handler calls `authenticateRequest` with a policy written `satisfies Route
 | `POST /api/v1/auth/house-code` receives 11th failed attempt within 15 minutes from same IP | Returns `429 RATE_LIMITED` with `Retry-After`, `X-RateLimit-Remaining: 0`, and `details: { retryAfterSeconds, bucket: "hc" }`. |
 | `GET /api/v1/promotion/displays?limit=500` or `?offset=-1` | Rejected with `422 VALIDATION_ERROR` (never clamped, `ADR-004`). |
 | Case-variant or percent-encoded entry URL (`/ENTER/qr`, `/%65nter/qr`) *(routed from `STR-002` review `SEC-T2`)* | Recheck `src/middleware.ts` `Referrer-Policy: no-referrer` matching on `/enter/*` and `/auth/google/*` when landing entry routes to confirm non-canonical paths either 404 or emit `no-referrer`. |
+| Approved pairing code expires without ever being claimed *(routed from `STR-006` review `SEC-N1`)* | Add an opportunistic wipe of elapsed `approved` rows (`SET status = 'expired', handoff_ciphertext = NULL, handoff_nonce = NULL WHERE status = 'approved' AND expires_at <= NOW()`) during pairing code creation/approval so unclaimed sealed tokens do not linger past expiry. |
 
 ## Verification
 - Verified by `VER-002` cases `T17` (`/enter/qr` & `/enter/invite` redemption, Co-Host preservation, `24h` refresh, deleted `cid` fallback, `429` HTML gate), `T18` (House Code verify/view/rotate, `409 CONFIRMATION_REQUIRED`, `Idempotency-Key` `houseCode: null` replay, immediate epoch revocation), `T19` (Invite Link `[3600, 604800]` strict `422` bounds & scope checks), and `T20` (Display Pairing challenge/approve/claim race + `handoffCiphertext` wipe + immediate revocation killing minted Rolling QR Tokens + `local-unpair`).
