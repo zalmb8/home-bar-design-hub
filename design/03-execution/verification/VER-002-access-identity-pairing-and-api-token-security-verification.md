@@ -5,7 +5,7 @@ title: "Access, Identity, Pairing, and API Token Security Verification"
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-002]
@@ -97,7 +97,7 @@ Playwright creates Co-Host, Guest, and paired-display sessions by inserting rows
 
 ## Non-Functional & Edge Checks
 - **Global Privacy Headers (`NFR-001`, `ADR-004`):** Every HTML, `/api/v1/*`, `/enter/*`, and `/auth/google/*` response asserted in `T8`–`T35` emits `X-Robots-Tag: noindex, nofollow`; every `/api/v1/*` response emits `X-Request-Id` matching `error.requestId` on failures, `Vary: Authorization, Cookie`, and `Cache-Control: no-store` (or `private, no-cache` on `/api/v1/openapi.json`).
-- **Zero Secret & Email Leakage Audit (`NFR-001`, `NFR-004`):** Shared test assertion helper scans all captured HTTP responses, structured log lines, `idempotency_keys.response_body` rows, and `getUserProfilesForExport()` output across `T1`–`T35` confirming `0` occurrences of any seeded `verified_email`, Google OAuth token, plaintext House Code in logs/idempotency cache, or raw `hb_tok_*` outside the single `201 Created` creation response.
+- **Zero Secret & Email Leakage Audit (`NFR-001`, `NFR-004`):** Shared test assertion helper scans all captured HTTP responses, structured log lines, `idempotency_keys.response_body` rows, and `getUserProfilesForExport()` output across `T1`–`T35` (including `auth-middleware-ratelimit.integration.test.ts` per `STR-009` review `COR-N5`) confirming `0` occurrences of any seeded `verified_email`, Google OAuth token, plaintext House Code in logs/idempotency cache, or raw `hb_tok_*` outside the single `201 Created` creation response.
 - **PostgreSQL Fail-Closed Outage Check (`CMP-001` Failure Modes):** Dedicated test case in `auth-middleware-ratelimit.integration.test.ts` injects a simulated DB connection error during auth and `rate_limit_buckets` access and confirms `503 SERVICE_UNAVAILABLE` (`retryable: true`) with zero auth bypass.
 - **No External Network Dependency:** OIDC tests use a local ephemeral HTTP server generating RS256/ES256 test JWKS keypairs so `VER-002` runs deterministically offline in CI in `< 30 seconds`.
 

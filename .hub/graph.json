@@ -2906,7 +2906,7 @@
       "type": "str",
       "title": "Implement Centralized Auth Middleware, Multi-Cookie Precedence, Hybrid Rate Limits, and Idempotency",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-009-implement-centralized-auth-middleware-multi-cookie-precedence-hybrid-rate-limits-and-idempotency.md",
@@ -2949,7 +2949,7 @@
       "type": "str",
       "title": "Implement Entry Redirects, House Code, Invite Link, and Display Pairing Route Handlers",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-010-implement-entry-redirects-house-code-invite-link-and-display-pairing-route-handlers.md",
@@ -3159,7 +3159,7 @@
       "type": "str",
       "title": "Implement Transactional Media Deletion Outbox Drain and 24-Hour Orphan Blob Sweeper",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-015-implement-transactional-media-deletion-outbox-drain-and-24-hour-orphan-blob-sweeper.md",
@@ -3201,7 +3201,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-016-implement-same-origin-gated-media-streaming-routes-with-auth-before-etag-and-display-scope-checks.md",
       "links": {
         "parent": [
@@ -3243,7 +3243,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-017-implement-single-pass-streaming-portable-backup-export-route-and-co-host-export-ui.md",
       "links": {
         "parent": [
@@ -3327,7 +3327,7 @@
       "type": "str",
       "title": "Implement Live Makeable Computation, Brand-Name Search Semantics, and CTR-003 In-Process Projections",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-019-implement-live-makeable-computation-brand-name-search-semantics-and-ctr-003-in-process-projections.md",
@@ -3374,7 +3374,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-020-implement-catalog-viewer-read-routes-for-cocktails-ingredients-and-stocked-bottles.md",
       "links": {
         "parent": [
@@ -3592,7 +3592,7 @@
       "type": "str",
       "title": "Define Reviews and Retained Moderation Hides Drizzle Schema with ON DELETE RESTRICT",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-025-define-reviews-and-retained-moderation-hides-drizzle-schema-with-on-delete-restrict.md",
@@ -3634,9 +3634,9 @@
       "type": "str",
       "title": "Implement CTR-005 In-Process Review, Rating, High-Rater, and Export Projections",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-026-implement-ctr-005-in-process-review-rating-high-rater-and-export-projections.md",
       "links": {
         "parent": [
@@ -3724,7 +3724,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-028-implement-moderation-queue-soft-hide-retained-hide-clearance-hard-delete-and-step-1-guest-purge-routes.md",
       "links": {
         "parent": [
@@ -3810,7 +3810,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-030-define-promotion-mode-settings-and-overrides-drizzle-schema-and-ctr-006-in-process-projections.md",
       "links": {
         "parent": [
@@ -3852,7 +3852,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-031-implement-promotion-deck-assembly-strong-etag-check-in-zero-token-preview-and-settings-routes.md",
       "links": {
         "parent": [
@@ -4122,7 +4122,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/verification/VER-002-access-identity-pairing-and-api-token-security-verification.md",
       "links": {
         "parent": [

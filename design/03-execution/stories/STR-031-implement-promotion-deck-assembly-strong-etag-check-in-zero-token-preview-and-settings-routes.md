@@ -5,7 +5,7 @@ title: "Implement Promotion Deck Assembly, Strong ETag Check-In, Zero-Token Prev
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-006]
@@ -217,6 +217,7 @@ Implement the server-side Promotion Mode engine (`src/modules/promotion/deck-ser
 | Sole active `hb_display` calls `GET /api/v1/promotion/preview` or `/settings` | Returns `403 FORBIDDEN_SCOPE` preserving `hb_display` (revoked/expired `hb_display` returns `401 DISPLAY_SESSION_*` first). |
 | Co-Host browser paired with `hb_display` calls `preview` or `settings` vs. `deck` | `preview` and `settings` (`isPromotionRoute: false`) resolve as `COHOST_BROWSER` and succeed; `deck` (`isPromotionRoute: true`) evaluates `hb_display` exclusively. |
 | PostgreSQL error during deck assembly or settings `PUT` | Transaction rolls back cleanly; returns `503 SERVICE_UNAVAILABLE` (`retryable: true`). |
+| Calling `listMakeableCocktailsWithHeroAndKeyIngredients` *(routed from `STR-019` review `SEC-N2`)* | Authorize every request before calling projections, and never populate `includeCocktailIds` from untrusted guest or display input. |
 
 ## Verification
 

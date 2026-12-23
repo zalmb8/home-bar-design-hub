@@ -3,7 +3,7 @@ id: STR-025
 type: str
 title: "Define Reviews and Retained Moderation Hides Drizzle Schema with ON DELETE RESTRICT"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]

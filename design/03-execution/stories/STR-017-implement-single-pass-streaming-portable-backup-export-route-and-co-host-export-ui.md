@@ -5,7 +5,7 @@ title: "Implement Single-Pass Streaming Portable Backup Export Route and Co-Host
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-003]
@@ -161,6 +161,7 @@ Implement the `COHOST_BROWSER`-only single-pass streaming `.tar.gz` portable hou
 | 3rd `POST /api/v1/admin/export` by same Co-Host within 15 minutes | Returns `429 RATE_LIMITED` with `Retry-After`, `X-RateLimit-Limit: 2`, `X-RateLimit-Remaining: 0`, `X-RateLimit-Reset`. |
 | R2 object missing (`getStream` returns `null`) or network error mid-stream | Destroys tar & gzip streams before trailer/EOF (no `manifest.json`), logs `requestId` + key, releases `max 1` lock. |
 | Client cancels download mid-stream | `req.signal` aborts active R2/tar/gzip streams immediately and releases `max 1` lock. |
+| `getCatalogExportProjection` snapshot isolation, concurrent-write test, and auth ordering *(routed from `STR-019` review `DI-N1`, `DI-N2`, `SEC-N2`)* | Always authorize before calling export projections, pass a `REPEATABLE READ READ ONLY` transaction (never `READ COMMITTED`), and include a concurrent-write snapshot consistency test in the export integration suite. |
 
 ## Verification
 

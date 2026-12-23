@@ -5,7 +5,7 @@ title: "Implement Moderation Queue, Soft-Hide, Retained-Hide Clearance, Hard-Del
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-005]
@@ -190,6 +190,7 @@ Implement the transactional Co-Host and `admin`-`API Token` moderation domain se
 | `bulkRemoveUserReviews` races a `PUT .../reviews/me` or `POST .../hide` for the same author | Author lock serializes them; afterwards every `hidden` Review has a `review_hides` row and vice versa, or the purge ran last and both are gone. |
 | Cookie-authenticated Co-Host calls any moderation `POST`/`DELETE` with mismatched or missing `Origin`/`Referer` | `400 BAD_REQUEST` (`details: { reason: "csrf_origin_mismatch" }`, never `403 FORBIDDEN_SCOPE`). |
 | Concurrent `POST .../hide` and `PUT .../reviews/me` on the same `(cocktail_id, author_user_id)` | Serialized via `lockReviewPair` inside PostgreSQL transaction, guaranteeing `reviews.visibility = 'hidden'` iff `review_hides` exists (`DOM-005` Invariant 2). |
+| `getCocktailSummaries` map key casing *(routed from `STR-019` review `COR-N2`)* | `getCocktailSummaries` keys its `Map` by PostgreSQL's lowercase UUIDs; always look up using lowercase DB-sourced IDs (or normalized lowercase UUIDs). |
 
 ## Verification
 
