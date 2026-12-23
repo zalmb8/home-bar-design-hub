@@ -27,7 +27,7 @@ Implement fail-fast Zod environment validation (`src/env.ts`), the Drizzle ORM +
 - `src/db/index.ts` lazy Drizzle + `pg.Pool` singleton with `<= 3000ms` statement timeout, `DbClient` / `DbTransaction` / `DbExecutor` shared types, and `checkDbReadiness` / `closeDb` lifecycle helpers.
 - `src/db/schema/index.ts` canonical schema barrel (created empty by `STR-001`; each schema story adds its own export line).
 - `src/middleware.ts` emitting `X-Robots-Tag: noindex, nofollow`, server-generated `X-Request-Id`, production `Strict-Transport-Security`, and `X-Content-Type-Options: nosniff` on every HTTP route.
-- `src/instrumentation.ts` Node.js startup sequence executing env validation, embedded HEIC fixture decode self-check via `sharp` (`ADR-003` §2.4), DB readiness check, and the startup/shutdown hook registry.
+- `src/instrumentation.ts` Node.js startup sequence executing env validation, embedded HEIC fixture decode self-check via `sharp` (`ADR-003` §2.4), and the startup/shutdown hook registry (`GET /api/health` owns PostgreSQL readiness checks).
 - `src/app/api/health/route.ts` unauthenticated Railway health-check endpoint reporting liveness, PostgreSQL readiness, and `libheif` probe status with zero household data or secrets.
 
 **Out of Scope:**
@@ -71,7 +71,7 @@ Implement fail-fast Zod environment validation (`src/env.ts`), the Drizzle ORM +
      - `SKIP_STARTUP_CHECKS`: `"true" | "false"` parsed to `boolean`, default `false`, compared with `=== true`; MUST be rejected when `true` while `APP_ENV === "production"`.
 2. **Lazy Drizzle + `pg` Pool (`src/db/index.ts`) & Schema Barrel (`src/db/schema/index.ts`):**
    - **No work at import time.** Export `getDb(): DbClient`, which reads `getEnv()` and creates the pool on first call, and `db: DbClient`, a `Proxy` that forwards every property access to `getDb()`. `next build` imports route modules with no runtime env set and must not throw.
-   - On first use, create `pg.Pool` with `{ connectionString: env.DATABASE_URL, max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 3_000, statement_timeout: env.DB_STATEMENT_TIMEOUT_MS, query_timeout: env.DB_STATEMENT_TIMEOUT_MS }` (`CMP-001` Failure Modes).
+   - On first use, create `pg.Pool` with `{ connectionString: env.DATABASE_URL, max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 3_000, statement_timeout: env.DB_STATEMENT_TIMEOUT_MS, query_timeout: env.DB_STATEMENT_TIMEOUT_MS + 250 }` (`CMP-001` Failure Modes; the `+250ms` client-side margin ensures PostgreSQL cancels first with SQLSTATE `57014` while keeping a `<= 3.25s` hang backstop) and a `release` listener discarding any client released while busy or inside an open transaction.
    - Wrap with `drizzle(pool, { schema })` and cache pool/db instances on `globalThis` in `development` so Next.js HMR does not exhaust PostgreSQL connections.
    - Export exact shared types consumed by `EPC-002`–`EPC-006`:
      - `export type DbClient = NodePgDatabase<typeof schema>;`
