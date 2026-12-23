@@ -3,7 +3,7 @@ id: STR-018
 type: str
 title: "Define Catalog and Inventory Drizzle Schema, Composite FKs, Partial Hero Index, and pg_trgm Indexes"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]

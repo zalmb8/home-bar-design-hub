@@ -3,9 +3,9 @@ id: STR-019
 type: str
 title: "Implement Live Makeable Computation, Brand-Name Search Semantics, and CTR-003 In-Process Projections"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-004]
