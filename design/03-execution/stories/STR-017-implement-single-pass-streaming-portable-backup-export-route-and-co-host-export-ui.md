@@ -3,7 +3,7 @@ id: STR-017
 type: str
 title: "Implement Single-Pass Streaming Portable Backup Export Route and Co-Host Export UI"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]

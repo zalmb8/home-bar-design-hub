@@ -3,7 +3,7 @@ id: STR-016
 type: str
 title: "Implement Same-Origin Gated Media Streaming Routes with Auth-Before-ETag and Display Scope Checks"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
