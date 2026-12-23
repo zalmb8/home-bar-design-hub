@@ -1506,9 +1506,9 @@
       "type": "epc",
       "title": "Promotion Mode Engine and Unattended Display Client",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/epics/EPC-006-promotion-mode-engine-and-unattended-display-client.md",
       "links": {
         "implements": [
@@ -3808,7 +3808,7 @@
       "type": "str",
       "title": "Define Promotion Mode Settings and Overrides Drizzle Schema and CTR-006 In-Process Projections",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-030-define-promotion-mode-settings-and-overrides-drizzle-schema-and-ctr-006-in-process-projections.md",
