@@ -3,7 +3,7 @@ id: EPC-003
 type: epc
 title: "Gated Media Pipeline, Streaming, and Portable Export"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]

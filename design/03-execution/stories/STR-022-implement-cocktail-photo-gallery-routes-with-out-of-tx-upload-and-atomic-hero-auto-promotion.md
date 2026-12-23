@@ -140,6 +140,7 @@ Implement `CMP-002` / `CTR-004`'s sole external HTTP and OpenAPI 3.1 Cocktail Ph
 | `DELETE .../photos/{nonHeroId}` | Deletes photo, enqueues 3 outbox keys, preserves current Hero, returns `200 OK` with `promotedHeroPhotoId: null`. |
 | Transient R2 failure when post-commit `triggerOutboxDrain()` runs | `DELETE` still succeeds (`200 OK`); durable `media_deletion_outbox` rows retry cleanly in background (`STR-015`). |
 | Unbounded concurrent buffered uploads, stalled/disconnected upload stream, or hanging `rollbackUploadedPhotoKeys` *(routed from `STR-013` review `RES-N1`, `RES-N2`, `RES-N3`, and blocking issue `#22` `RES-N4`)* | Bound concurrent in-flight multipart uploads before buffering 10 MB payloads; handle stalled/disconnected clients and verify early `413` stream destroy does not hang the multipart parser; cap wait time on `rollbackUploadedPhotoKeys` on DB failure; settle issue `#22` (40 MP progressive/interlaced RAM vs 512 MB container) before exposing `POST .../photos`. |
+| Updating `VER-003` OpenAPI `/photos*` assertions & capping concurrent uploads *(routed from `VER-003` audit `COR-N1`, `RES-N2`)* | Once `STR-022` registers `/api/v1/cocktails/{cocktailId}/photos*`, update the "no `/photos*` path" assertions in `tests/media/portable-export.integration.test.ts` and `tests/media/media-streaming.integration.test.ts` to assert single-owner registration (and enforce bounded concurrent upload concurrency before 10 MB buffering). |
 
 ## Verification
 
