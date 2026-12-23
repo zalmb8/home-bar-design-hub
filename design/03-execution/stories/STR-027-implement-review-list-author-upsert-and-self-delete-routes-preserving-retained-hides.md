@@ -157,6 +157,7 @@ Implement the transactional author Review domain service (`home-bar-app:src/modu
 | Target Cocktail hard-deleted concurrently during `PUT .../reviews/me` | Transaction detects missing Cocktail / FK `23503`, rolls back cleanly, and returns `404 NOT_FOUND`. |
 | `GET .../reviews` called with `?limit=101`, `?offset=-1`, or `?sort=dropTable` | Strict `422 VALIDATION_ERROR` via `parsePaginationParams` / `parseSortParam` (never clamped). |
 | Non-space whitespace comments (`"\n\t\u00A0"`) *(routed from `STR-026` review `DI-N1`)* | Preserve `normalizePlainText` order (strip control characters, `.trim()`, empty → `null`) and add a test proving `"\n\t\u00A0"` stores as `null` so SQL `btrim` and JS `.trim()` never disagree. |
+| Concurrent guest purge `23503` & OpenAPI `T24` filter *(routed from `STR-011` review `DI-N3`, `COR-N3`)* | Keep explicit `23503` handling when a Review insert waits on a concurrent guest purge lock; if this is the first story after `EPC-002` to register routes in `src/lib/openapi/manifest.ts`, filter `T24` in `tests/access/routes-tokens-purge-openapi.integration.test.ts` to `EPC-002` paths. |
 
 ## Verification
 

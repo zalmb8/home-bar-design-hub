@@ -191,6 +191,7 @@ Implement the transactional Co-Host and `admin`-`API Token` moderation domain se
 | Cookie-authenticated Co-Host calls any moderation `POST`/`DELETE` with mismatched or missing `Origin`/`Referer` | `400 BAD_REQUEST` (`details: { reason: "csrf_origin_mismatch" }`, never `403 FORBIDDEN_SCOPE`). |
 | Concurrent `POST .../hide` and `PUT .../reviews/me` on the same `(cocktail_id, author_user_id)` | Serialized via `lockReviewPair` inside PostgreSQL transaction, guaranteeing `reviews.visibility = 'hidden'` iff `review_hides` exists (`DOM-005` Invariant 2). |
 | `getCocktailSummaries` map key casing *(routed from `STR-019` review `COR-N2`)* | `getCocktailSummaries` keys its `Map` by PostgreSQL's lowercase UUIDs; always look up using lowercase DB-sourced IDs (or normalized lowercase UUIDs). |
+| `review_hides` insert racing a concurrent guest purge (`23503`) *(routed from `STR-011` review `DI-N3`)* | Handle PG `23503` cleanly if a `review_hides` insert waits on a concurrent Step-2 guest purge lock that deletes `user_profiles` before commit. |
 
 ## Verification
 

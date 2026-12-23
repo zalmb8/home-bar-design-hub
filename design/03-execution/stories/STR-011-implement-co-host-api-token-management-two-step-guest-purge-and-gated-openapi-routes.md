@@ -3,7 +3,7 @@ id: STR-011
 type: str
 title: "Implement Co-Host API Token Management, Two-Step Guest Purge, and Gated OpenAPI Routes"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
