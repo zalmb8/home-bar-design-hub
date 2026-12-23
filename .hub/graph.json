@@ -2738,9 +2738,9 @@
       "type": "str",
       "title": "Implement Emergency Revocation CLI Entrypoints and Offline Raw Backup Script",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-005-implement-emergency-revocation-cli-entrypoints-and-offline-raw-backup-script.md",
       "links": {
         "parent": [
@@ -4075,9 +4075,9 @@
       "type": "ver",
       "title": "Foundation Runtime Health, CLI Revocation, and Raw Backup Verification",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/verification/VER-001-foundation-runtime-health-cli-revocation-and-raw-backup-verification.md",
       "links": {
         "parent": [

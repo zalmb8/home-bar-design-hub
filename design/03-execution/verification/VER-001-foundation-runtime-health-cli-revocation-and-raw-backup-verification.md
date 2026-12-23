@@ -3,9 +3,9 @@ id: VER-001
 type: ver
 title: "Foundation Runtime Health, CLI Revocation, and Raw Backup Verification"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-001]
@@ -34,7 +34,7 @@ All automated Vitest unit and integration suites live under `home-bar-app:tests/
 - `home-bar-app:tests/foundation/backup-raw.integration.test.ts`
 - `home-bar-app:tests/foundation/root-shell.e2e.spec.ts`
 
-Prerequisites on the host: Docker, Node.js 22, and `psql` / `pg_dump` major version `16` (matching PostgreSQL 16).
+Prerequisites on the host: Docker, Node.js 22, and `psql` / `pg_dump` major version `16` (`>= 16.10` recommended so host `psql` supports `\restrict`/`\unrestrict` emitted by `pg_dump` 16.16+; routed from `STR-005` review `COR-N2`). *(Note for Linux hosts in Step 4e: ensure `$BACKUP_OUT` is writable by container `uid 1001` `nextjs`, since `mktemp -d` defaults to `0700`; routed from `STR-005` review `COR-N3`.)*
 
 ```bash
 # Repo: home-bar-app
