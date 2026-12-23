@@ -218,6 +218,7 @@ Implement the server-side Promotion Mode engine (`src/modules/promotion/deck-ser
 | Co-Host browser paired with `hb_display` calls `preview` or `settings` vs. `deck` | `preview` and `settings` (`isPromotionRoute: false`) resolve as `COHOST_BROWSER` and succeed; `deck` (`isPromotionRoute: true`) evaluates `hb_display` exclusively. |
 | PostgreSQL error during deck assembly or settings `PUT` | Transaction rolls back cleanly; returns `503 SERVICE_UNAVAILABLE` (`retryable: true`). |
 | Calling `listMakeableCocktailsWithHeroAndKeyIngredients` *(routed from `STR-019` review `SEC-N2`)* | Authorize every request before calling projections, and never populate `includeCocktailIds` from untrusted guest or display input. |
+| High-Rater Comment payload size per Cocktail *(routed from `STR-026` review `RES-N2`)* | `getEligibleHighRaterComments` has no per-Cocktail cap; check overall deck payload size in deck assembly and consider a cap if needed. |
 
 ## Verification
 

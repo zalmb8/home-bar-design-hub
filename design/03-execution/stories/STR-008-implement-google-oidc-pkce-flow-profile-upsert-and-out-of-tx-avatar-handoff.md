@@ -3,7 +3,7 @@ id: STR-008
 type: str
 title: "Implement Google OIDC PKCE Flow, Profile Upsert, and Out-of-Tx Avatar Handoff"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
@@ -99,6 +99,7 @@ Implement the outbound Google OpenID Connect 1.0 Authorization Code + PKCE (`S25
 | Concurrent sign-in callback race for same `google_sub` | `INSERT ... ON CONFLICT (google_sub) DO UPDATE` handles first-sign-in race cleanly without `23505` duplicate errors, and `FOR UPDATE` in Step C serializes avatar hash swap + outbox enqueue. |
 | Returning user previously had `email_verified: true`, now `email_verified: false` | Overwrites `verified_email = null` so stale allowlist match cannot persist (`NFR-001`). |
 | `ingestGoogleAvatar` returns `{ avatarHash16: null }` or takes summed fetch/slot/encode/put budget *(routed from `STR-014` review `DI-N1`, `RES-N1`)* | Treat `null` strictly as "retain existing `avatar_hash16`" (never clear it) and cover this explicitly in tests; account for the summed out-of-tx avatar budget (~5s fetch + 3s slot wait + sharp + 5s put) outside any DB transaction. |
+| Concurrent avatar hash swap or `57014` lock timeout during `FOR UPDATE` *(routed from `STR-015` review `DI-N2`, `RES-N1`)* | Never commit a skipped-upload hash if the locked row's `avatar_hash16` changed since Step A; if the `FOR UPDATE` waits past `3s` `statement_timeout` (`57014`) on a concurrent outbox `FOR SHARE` delete, skip the avatar swap and still commit the `user_sessions` row so sign-in succeeds. |
 
 ## Verification
 - Verified by `VER-002` cases `T8` (PKCE `S256`, `returnTo` sanitization, `state`/`nonce`/`iss`/`aud`/`exp`/`alg`/`email_verified` failure matrix), `T9` (out-of-tx `ingestGoogleAvatar` timing/failure resilience + single-writer `avatar_hash16` update + `enqueueMediaDeletions` outbox verification), and `T10` (non-allowlisted sign-in staying `BAR_GUEST_AUTH_LOCKED` & zero raw OAuth token persistence).

@@ -3,7 +3,7 @@ id: STR-015
 type: str
 title: "Implement Transactional Media Deletion Outbox Drain and 24-Hour Orphan Blob Sweeper"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]

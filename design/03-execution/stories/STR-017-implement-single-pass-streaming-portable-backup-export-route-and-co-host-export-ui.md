@@ -162,6 +162,7 @@ Implement the `COHOST_BROWSER`-only single-pass streaming `.tar.gz` portable hou
 | R2 object missing (`getStream` returns `null`) or network error mid-stream | Destroys tar & gzip streams before trailer/EOF (no `manifest.json`), logs `requestId` + key, releases `max 1` lock. |
 | Client cancels download mid-stream | `req.signal` aborts active R2/tar/gzip streams immediately and releases `max 1` lock. |
 | `getCatalogExportProjection` snapshot isolation, concurrent-write test, and auth ordering *(routed from `STR-019` review `DI-N1`, `DI-N2`, `SEC-N2`)* | Always authorize before calling export projections, pass a `REPEATABLE READ READ ONLY` transaction (never `READ COMMITTED`), and include a concurrent-write snapshot consistency test in the export integration suite. |
+| Exported Review timestamps & full-table review/hide export memory *(routed from `STR-026` review `DI-N2`, `RES-N1`)* | Document that whole-second ISO timestamps are accepted for portable export; include `reviews` + `review_hides` row counts in the `512 MB` and `statement_timeout` export checks. |
 
 ## Verification
 

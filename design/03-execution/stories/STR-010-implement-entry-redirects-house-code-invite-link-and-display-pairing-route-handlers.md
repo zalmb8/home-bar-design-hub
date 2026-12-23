@@ -3,7 +3,7 @@ id: STR-010
 type: str
 title: "Implement Entry Redirects, House Code, Invite Link, and Display Pairing Route Handlers"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]

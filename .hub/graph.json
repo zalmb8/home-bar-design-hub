@@ -2867,7 +2867,7 @@
       "type": "str",
       "title": "Implement Google OIDC PKCE Flow, Profile Upsert, and Out-of-Tx Avatar Handoff",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-008-implement-google-oidc-pkce-flow-profile-upsert-and-out-of-tx-avatar-handoff.md",
@@ -2949,7 +2949,7 @@
       "type": "str",
       "title": "Implement Entry Redirects, House Code, Invite Link, and Display Pairing Route Handlers",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-010-implement-entry-redirects-house-code-invite-link-and-display-pairing-route-handlers.md",
@@ -2990,9 +2990,9 @@
       "type": "str",
       "title": "Implement Co-Host API Token Management, Two-Step Guest Purge, and Gated OpenAPI Routes",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-011-implement-co-host-api-token-management-two-step-guest-purge-and-gated-openapi-routes.md",
       "links": {
         "parent": [
@@ -3035,7 +3035,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-012-build-locked-house-code-gate-guest-access-paired-displays-and-api-token-management-ui.md",
       "links": {
         "parent": [
@@ -3159,7 +3159,7 @@
       "type": "str",
       "title": "Implement Transactional Media Deletion Outbox Drain and 24-Hour Orphan Blob Sweeper",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-015-implement-transactional-media-deletion-outbox-drain-and-24-hour-orphan-blob-sweeper.md",
@@ -3634,7 +3634,7 @@
       "type": "str",
       "title": "Implement CTR-005 In-Process Review, Rating, High-Rater, and Export Projections",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-026-implement-ctr-005-in-process-review-rating-high-rater-and-export-projections.md",
@@ -3680,7 +3680,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-027-implement-review-list-author-upsert-and-self-delete-routes-preserving-retained-hides.md",
       "links": {
         "parent": [
