@@ -2657,7 +2657,7 @@
       "altitude": "execution",
       "status": "done",
       "owner": "@zalmb8",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-003-implement-shared-http-error-envelope-strict-pagination-headers-cookies-and-openapi-registry.md",
       "links": {
         "parent": [

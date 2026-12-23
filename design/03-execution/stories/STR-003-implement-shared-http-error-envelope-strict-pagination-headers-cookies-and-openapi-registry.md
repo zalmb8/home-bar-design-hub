@@ -5,7 +5,7 @@ title: "Implement Shared HTTP Error Envelope, Strict Pagination, Headers, Cookie
 altitude: execution
 status: done
 owner: "@zalmb8"
-updated: 2026-12-22
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-001]
@@ -90,7 +90,7 @@ Implement the shared HTTP transport primitives consumed by all `/api/v1/*`, `/en
      | `serviceUnavailable` | `(retryAfterSeconds?: number, details?: Record<string, unknown>)` |
      | `internalError` | `()` |
 
-   - Also export `fromZodError(zodError): ValidationError`, mapping each Zod issue to `{ field: path.join("."), code, message }`.
+   - Also export `fromZodError(zodError): ValidationError`, mapping each Zod issue to `{ field: path.join("."), code, message }` (capping `fields` at `50` entries and adding `truncated: true, totalIssues` to `details` only when `zodError.issues.length > 50`).
    - `toErrorResponse(err: unknown, requestId: string, extraHeaders?: HeadersInit): Response`:
      - Maps `AppError` directly and `ZodError` to `422 VALIDATION_ERROR`.
      - Maps any unknown error to `500 INTERNAL_ERROR` with static generic message (`"An unexpected server error occurred."`), logging internal diagnostics with `requestId` server-side while guaranteeing **zero** stack traces, SQL fragments, House Codes, raw tokens, or emails in the response body (`ADR-004` §2.1, `NFR-001`).
