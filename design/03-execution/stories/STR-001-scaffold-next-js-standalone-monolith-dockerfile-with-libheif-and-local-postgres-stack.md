@@ -3,9 +3,9 @@ id: STR-001
 type: str
 title: "Scaffold Next.js Standalone Monolith, Dockerfile with libheif, and Local Postgres Stack"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-22
 repos: [home-bar-app]
 links:
   parent: [EPC-001]
@@ -107,7 +107,7 @@ Bootstrap the greenfield `home-bar-app` full-stack TypeScript repository with Ne
    - `postgres_test` service (or init SQL creating `homebar_test`): port `"5433:5432"` with `tmpfs: /var/lib/postgresql/data` for fast, clean `VER-001`–`VER-006` integration runs without polluting local dev data.
    - Optional `app` service under `profiles: ["container"]` building `.`, mounting local media volume `./.local-media:/var/lib/homebar/media`, setting `mem_limit: 512m`, depending on healthy `postgres`, so container verification matches Railway Hobby constraints.
 7. **`railway.toml`, `scripts/migrate.ts`, and stubs (`ADR-001`):**
-   - `railway.toml` builds from the `Dockerfile` and sets `releaseCommand = "node dist/scripts/migrate.js"` and the `/api/health` health-check path.
+   - `railway.toml` builds from the `Dockerfile` and sets `deploy.preDeployCommand = ["node dist/scripts/migrate.js"]` (Railway's release-phase migration hook; Railway's schema has no `releaseCommand` key) and `healthcheckPath = "/api/health"`.
    - `scripts/migrate.ts` applies `./drizzle` with `migrate` from `drizzle-orm/node-postgres/migrator` using `DATABASE_URL`, exits `1` (without printing the URL) on failure, and exits `0` with a notice when `drizzle/meta/_journal.json` does not exist yet.
    - The `scripts/homebar-cli.ts` and `scripts/backup-raw.sh` stubs print `not implemented` and exit `2`. `postcss.config.mjs` loads `@tailwindcss/postcss`; `eslint.config.mjs` extends the Next.js core-web-vitals and TypeScript rules.
 8. **`vitest.config.ts` & `playwright.config.ts`:**

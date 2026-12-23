@@ -3,9 +3,9 @@ id: STR-002
 type: str
 title: "Implement Fail-Fast Environment Validation, Drizzle PG Pool, and Startup Instrumentation"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-22
 repos: [home-bar-app]
 links:
   parent: [EPC-001]

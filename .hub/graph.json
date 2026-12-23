@@ -2571,9 +2571,9 @@
       "type": "str",
       "title": "Scaffold Next.js Standalone Monolith, Dockerfile with libheif, and Local Postgres Stack",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-22",
       "path": "design/03-execution/stories/STR-001-scaffold-next-js-standalone-monolith-dockerfile-with-libheif-and-local-postgres-stack.md",
       "links": {
         "parent": [
@@ -2612,9 +2612,9 @@
       "type": "str",
       "title": "Implement Fail-Fast Environment Validation, Drizzle PG Pool, and Startup Instrumentation",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-22",
       "path": "design/03-execution/stories/STR-002-implement-fail-fast-environment-validation-drizzle-pg-pool-and-startup-instrumentation.md",
       "links": {
         "parent": [
