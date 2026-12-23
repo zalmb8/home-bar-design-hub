@@ -3,7 +3,7 @@ id: VER-003
 type: ver
 title: "Gated Media Pipeline, Delivery, and Portable Export Verification"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
