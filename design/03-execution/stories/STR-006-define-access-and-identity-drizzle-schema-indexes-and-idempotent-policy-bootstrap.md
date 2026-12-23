@@ -3,7 +3,7 @@ id: STR-006
 type: str
 title: "Define Access and Identity Drizzle Schema, Indexes, and Idempotent Policy Bootstrap"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]

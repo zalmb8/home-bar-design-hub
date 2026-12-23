@@ -5,7 +5,7 @@ title: "Implement Cocktail Photo Gallery Routes with Out-of-Tx Upload and Atomic
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-004]
@@ -139,6 +139,7 @@ Implement `CMP-002` / `CTR-004`'s sole external HTTP and OpenAPI 3.1 Cocktail Ph
 | `DELETE .../photos/{heroId}` when remaining photos exist at `displayOrder: 2` and `displayOrder: 5` | Atomically deletes hero, enqueues 3 outbox keys, promotes photo at `displayOrder: 2`, returns `200 OK` with `promotedHeroPhotoId` and `remainingPhotoCount: 2`. |
 | `DELETE .../photos/{nonHeroId}` | Deletes photo, enqueues 3 outbox keys, preserves current Hero, returns `200 OK` with `promotedHeroPhotoId: null`. |
 | Transient R2 failure when post-commit `triggerOutboxDrain()` runs | `DELETE` still succeeds (`200 OK`); durable `media_deletion_outbox` rows retry cleanly in background (`STR-015`). |
+| Unbounded concurrent buffered uploads, stalled/disconnected upload stream, or hanging `rollbackUploadedPhotoKeys` *(routed from `STR-013` review `RES-N1`, `RES-N2`, `RES-N3`, and blocking issue `#22` `RES-N4`)* | Bound concurrent in-flight multipart uploads before buffering 10 MB payloads; handle stalled/disconnected clients and verify early `413` stream destroy does not hang the multipart parser; cap wait time on `rollbackUploadedPhotoKeys` on DB failure; settle issue `#22` (40 MP progressive/interlaced RAM vs 512 MB container) before exposing `POST .../photos`. |
 
 ## Verification
 
