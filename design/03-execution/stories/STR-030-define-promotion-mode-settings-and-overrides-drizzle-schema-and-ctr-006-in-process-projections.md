@@ -5,7 +5,7 @@ title: "Define Promotion Mode Settings and Overrides Drizzle Schema and CTR-006 
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-006]
@@ -137,6 +137,7 @@ Define the Drizzle ORM PostgreSQL 16 schema and versioned migration for `promoti
 | `promotion_cocktail_overrides` has `0` rows | `getExcludedCocktailIds()` returns empty `Set` (`size === 0`); `getPromotionExportProjection()` returns `promotionCocktailOverrides: []`. |
 | Parent `Cocktail` is hard-deleted in `DOM-003` while pinned or excluded | `ON DELETE CASCADE` deletes the override row atomically inside the parent delete transaction with zero orphaned overrides. |
 | PostgreSQL connection failure during any projection call | Propagates DB error cleanly so calling routes fail closed with `503 SERVICE_UNAVAILABLE` (`retryable: true`) without caching stale state. |
+| `scripts/backup-raw.sh` requires all 10 portable tables *(routed from `STR-025` review `RES-N4`)* | Once `STR-030` lands `promotion_mode_settings` and `promotion_cocktail_overrides`, verify `scripts/backup-raw.sh` succeeds end-to-end against a purely `npm run db:migrate`-provisioned database with zero fixture DDL. |
 
 ## Verification
 

@@ -3,7 +3,7 @@ id: STR-010
 type: str
 title: "Implement Entry Redirects, House Code, Invite Link, and Display Pairing Route Handlers"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
@@ -113,6 +113,7 @@ Every handler calls `authenticateRequest` with a policy written `satisfies Route
 | Case-variant or percent-encoded entry URL (`/ENTER/qr`, `/%65nter/qr`) *(routed from `STR-002` review `SEC-T2`)* | Recheck `src/middleware.ts` `Referrer-Policy: no-referrer` matching on `/enter/*` and `/auth/google/*` when landing entry routes to confirm non-canonical paths either 404 or emit `no-referrer`. |
 | Approved pairing code expires without ever being claimed *(routed from `STR-006` review `SEC-N1`)* | Add an opportunistic wipe of elapsed `approved` rows (`SET status = 'expired', handoff_ciphertext = NULL, handoff_nonce = NULL WHERE status = 'approved' AND expires_at <= NOW()`) during pairing code creation/approval so unclaimed sealed tokens do not linger past expiry. |
 | Crypto seam guards on entry, unlock, decrypt, and pairing approve *(routed from `STR-007` review `DI-N1`, `SEC-N2`, `SEC-N3`, `COR-N1`, `COR-N2`)* | Verify active non-idle `dsid` on `/enter/qr`; apply length (`1..128`) and `hc:<ip>` rate limits before scrypt on unlock; emit a secret-free diagnostic when `CryptoDecryptionError` fires; decide explicitly whether malformed pairing codes (`422` from `normalizePairingCode`) increment `pair_approve_*` limits; note Greek NFC-then-uppercase non-idempotence on 8 code points (`DI-N1`). |
+| Rate-limit burst atomicity, pairing limit exhaustion tests, and `guardedTransaction` *(routed from `STR-009` review `DI-N1`, `COR-N2`, `COR-N7`)* | Use `guardedTransaction` (rather than `getDb().transaction()`) for `STR-010` transactions; exhaust `pair_create`, `pair_approve_actor`, and `pair_approve_ip` in handler tests; note check-then-record parallel burst overshoot on `hc:<ip>` / `pair_approve_*` (use atomic reserve or document bounded overshoot). |
 
 ## Verification
 - Verified by `VER-002` cases `T17` (`/enter/qr` & `/enter/invite` redemption, Co-Host preservation, `24h` refresh, deleted `cid` fallback, `429` HTML gate), `T18` (House Code verify/view/rotate, `409 CONFIRMATION_REQUIRED`, `Idempotency-Key` `houseCode: null` replay, immediate epoch revocation), `T19` (Invite Link `[3600, 604800]` strict `422` bounds & scope checks), and `T20` (Display Pairing challenge/approve/claim race + `handoffCiphertext` wipe + immediate revocation killing minted Rolling QR Tokens + `local-unpair`).

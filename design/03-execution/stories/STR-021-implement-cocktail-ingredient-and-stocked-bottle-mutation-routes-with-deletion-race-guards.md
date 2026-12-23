@@ -165,6 +165,7 @@ Implement the `CTR-004` Cocktail, Canonical Ingredient, and Stocked Bottle mutat
 | Referenced ingredient or pinned bottle deleted between the pre-check and the `recipe_items` insert | `23503` mapped by constraint name to `422 VALIDATION_ERROR`; transaction rolls back. |
 | Cookie `POST`/`PUT`/`PATCH`/`DELETE` with mismatched `Origin` | `400 BAD_REQUEST` (`details: { reason: "csrf_origin_mismatch" }`; never `403 FORBIDDEN_SCOPE`). |
 | `updated_at` has an insert default only *(routed from `STR-018` review `DI-N1`)* | Explicitly bump `cocktails.updated_at` on `PUT`/`PATCH` including recipe-only edits (`DOM-003`), and bump `canonical_ingredients.updated_at` on ingredient `PATCH`. |
+| Non-space whitespace in ingredient/bottle names *(routed from `STR-019` review `DI-N3`)* | Trim all Unicode whitespace (`.trim()`) on ingredient and bottle names before validation and persistence so tab/newline-only names cannot pass PostgreSQL `btrim()` and collapse to empty `keyIngredients[]` entries. |
 
 ## Verification
 

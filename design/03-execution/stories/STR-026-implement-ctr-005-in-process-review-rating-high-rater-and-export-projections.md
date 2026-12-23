@@ -3,9 +3,9 @@ id: STR-026
 type: str
 title: "Implement CTR-005 In-Process Review, Rating, High-Rater, and Export Projections"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-005]

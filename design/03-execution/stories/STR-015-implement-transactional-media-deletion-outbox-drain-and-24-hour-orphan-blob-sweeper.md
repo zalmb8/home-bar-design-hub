@@ -3,7 +3,7 @@ id: STR-015
 type: str
 title: "Implement Transactional Media Deletion Outbox Drain and 24-Hour Orphan Blob Sweeper"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
@@ -182,6 +182,7 @@ Implement the durable transactional `media_deletion_outbox` enqueue/drain helper
 | `5s` live-avatar delete timeout, `.tmp-*` crash leftovers, or misrouted bare `404` *(routed from `STR-004` review `RES-N2`, `DI-N1`, `COR-N2`)* | Extend `MediaBlobStore.delete(key, opts?: { signal?: AbortSignal })` so `5s` avatar deletes genuinely abort in-flight R2 deletes before releasing the `FOR SHARE` row lock; optionally reclaim aged `.tmp-*` crash artifacts in `LocalFsMediaBlobStore`; verify endpoint config so a misrouted bare `404` does not silently drain outbox rows. |
 | Orphaned photo blobs from lost R2 `put` responses, failed rollback deletes, or late `put` cleanup lost on restart *(routed from `STR-013` review `DI-N1`)* | Ensure `reconcileOrphanMediaBlobs()` scans all `cocktails/` and `avatars/` keys against authoritative referenced sets so all three failure paths are reclaimed cleanly after the `24h` grace window. |
 | Out-of-tx avatar `put` before commit or A→B→A avatar hash revival *(routed from `STR-014` review `DI-N2`)* | Ensure the `24h` orphan sweeper reclaims unreferenced avatar blobs left by failed commits or timed-out `put`s, and the live-avatar `FOR SHARE` guard prevents deleting an A→B→A revived key while `user_profiles.avatar_hash16` still references it. |
+| Calling `getCatalogExportProjection()` from orphan sweeper *(routed from `STR-019` review `DI-N1`)* | Pass no transaction (letting it open its own `REPEATABLE READ READ ONLY` transaction) or pass an explicit `REPEATABLE READ` transaction, never a `READ COMMITTED` transaction. |
 
 ## Verification
 

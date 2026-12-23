@@ -5,7 +5,7 @@ title: "Implement Same-Origin Gated Media Streaming Routes with Auth-Before-ETag
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-003]
@@ -164,6 +164,7 @@ Implement the same-origin authenticated WebP media streaming service and Next.js
 | User refreshed avatar to new `avatarHash16`; caller requests superseded hash | `profile.avatarHash16 !== requestedHash` → `404 NOT_FOUND` (or `403 FORBIDDEN_SCOPE` for `DISPLAY_SESSION`). |
 | `MediaBlobStore.getStream` throws transient R2 timeout/network error | Returns `503 SERVICE_UNAVAILABLE` (`Cache-Control: no-store`, `retryable: true`). |
 | Client disconnects mid-stream | `req.signal` abort listener calls `obj.stream.destroy()` immediately to prevent leaked R2 sockets/buffers. |
+| Calling `CTR-003` projections (`getMediaEligibility`, `listMakeableCocktailsWithHeroAndKeyIngredients`) *(routed from `STR-019` review `SEC-N2`)* | Authorize every request before calling projections, and never pass guest- or display-supplied IDs into `includeCocktailIds`. |
 
 ## Verification
 
