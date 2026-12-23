@@ -5,7 +5,7 @@ title: "Build Mobile-First Catalog Viewer and Cocktail Detail UI"
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-004]
@@ -125,6 +125,7 @@ Build the folded, guest-gated, mobile-first (`360px`+ zero horizontal scroll, `<
 | Cocktail has `0` visible Reviews (`aggregateRating: { averageRating: null, reviewCount: 0 }`) | Displays `"Be the first to rate!"` rather than `"0.0 ★"` or `"NaN"`. |
 | Cocktail has long ingredient names, bottle notes, or multi-word tags at `360px` width | Text wraps cleanly (`break-words` / flex-wrap); `document.documentElement.scrollWidth <= 360` holds strictly. |
 | PostgreSQL returns transient `503` during RSC render | Route error boundary displays non-leaking retryable notice without exposing SQL or stack traces. |
+| Stale `authError` in Google sign-in retry `returnTo` *(routed from `STR-008` review `COR-N3`)* | Strip any existing `authError` query parameter when constructing `returnTo` for Google sign-in / retry links so a successful retry does not re-display the old notice. |
 
 ## Verification
 
