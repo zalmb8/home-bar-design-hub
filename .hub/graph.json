@@ -3033,7 +3033,7 @@
       "type": "str",
       "title": "Build Locked House Code Gate, Guest Access, Paired Displays, and API Token Management UI",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-012-build-locked-house-code-gate-guest-access-paired-displays-and-api-token-management-ui.md",
@@ -3550,7 +3550,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-024-build-co-host-cocktail-curation-photo-gallery-and-on-hand-inventory-management-ui.md",
       "links": {
         "parent": [
@@ -4120,7 +4120,7 @@
       "type": "ver",
       "title": "Access, Identity, Pairing, and API Token Security Verification",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/verification/VER-002-access-identity-pairing-and-api-token-security-verification.md",

@@ -5,7 +5,7 @@ title: "Build Co-Host Cocktail Curation, Photo Gallery, and On-Hand Inventory Ma
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-004]
@@ -130,6 +130,7 @@ Build the folded, mobile-first (`360px`+ zero horizontal scroll) Co-Host **Cockt
 | Co-Host session expires (`401 COHOST_SESSION_EXPIRED`) when clicking Save on `/admin/cocktails` | Preserves form state in `sessionStorage`, renders re-auth prompt linking to `/auth/google/start?returnTo=/admin/cocktails`, and restores draft upon return. |
 | Co-Host email is removed from `COHOST_ALLOWLIST` mid-edit (`403 FORBIDDEN_COHOST_REQUIRED`) | `clearAllCatalogDrafts()` immediately wipes all `hb_draft:*` `sessionStorage` entries and displays non-admin notice. |
 | Co-Host tries to delete a Stocked Bottle pinned by `"Empress French 75"` | Server returns `409 REFERENCE_CONFLICT`; UI displays `"Cannot delete — pinned by: Empress French 75"` with link to `/admin/cocktails`. |
+| `registerDraftCleanup` resilience & gate sign-out drafts *(routed from `STR-012` review `COR-N3`, `SEC-N1`)* | Cover `registerDraftCleanup` callbacks throwing or returning rejected promises (ensuring remaining cleanups and `hb_draft:*` sweep still run), and keep `403 FORBIDDEN_COHOST_REQUIRED` draft wipe wired so a de-allowlisted Co-Host's drafts are cleared even if they sign out from `/gate`. |
 
 ## Verification
 

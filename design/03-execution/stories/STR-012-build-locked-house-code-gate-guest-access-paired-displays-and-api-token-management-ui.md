@@ -3,7 +3,7 @@ id: STR-012
 type: str
 title: "Build Locked House Code Gate, Guest Access, Paired Displays, and API Token Management UI"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
@@ -96,6 +96,7 @@ Build the four folded, `360px`+ mobile-first React Server Component + interactiv
 | `GET /api/v1/tokens` or `GET /api/v1/promotion/displays` returns `0` items | Renders clean empty-state card with direct call-to-action ("Create API Token" / "Approve a Pairing Code"). |
 | Unclaimed displays, `?code=` phishing guard, and `/gate` destination *(routed from `STR-010` review `DI-N2`, `SEC-N2`, `COR-N4`)* | Show `"Awaiting first check-in"` + Revoke for approved-but-unclaimed displays; NEVER auto-submit `/admin/displays/pair?code=` (require explicit Co-Host click with clear text stating it authorizes a new display screen); ensure `/gate` renders all `?error=entry_invalid` and `?authError=*` states cleanly. |
 | Stale `authError` in Google sign-in retry `returnTo` *(routed from `STR-008` review `COR-N3`)* | Strip any existing `authError` query parameter when constructing `returnTo` for Google sign-in / retry links so a successful retry does not re-display the old notice. |
+| Ended Co-Host session redirect & sign-out with active Guest Pass *(routed from `STR-012` review `COR-N1`, `COR-N2`)* | Per `STR-009` and `VER-002` `T35`, `authenticatePage` with `html_gate_redirect` sends `401 COHOST_SESSION_EXPIRED` to `/gate` (not `/`) with zero admin data; `AppHeader` sign-out posts `{}` so a Co-Host also holding an active `hb_guest_pass` clears drafts and session then lands on `/` (unless `clearGuestPass: true` is later required). |
 
 ## Verification
 - Verified by `VER-002` Playwright cases `T25` (`/gate` zero-data SSR check, `360px` no horizontal scroll, House Code unlock + `429` countdown + `BAR_GUEST_AUTH_LOCKED` state) and `T26` (Co-Host `/admin/access`, `/admin/displays` + `/admin/displays/pair?code=`, and `/admin/tokens` show-once modal + `"Former Co-Host"` badge + `360px` zero horizontal scroll).
