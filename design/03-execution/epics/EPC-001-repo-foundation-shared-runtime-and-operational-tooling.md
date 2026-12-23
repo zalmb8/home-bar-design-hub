@@ -3,9 +3,9 @@ id: EPC-001
 type: epc
 title: "Repo Foundation, Shared Runtime, and Operational Tooling"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   implements: [CMP-001, CMP-005, CTR-002, CTR-007]
@@ -47,7 +47,7 @@ Establish the greenfield `home-bar-app` repository (`https://github.com/zalmb8/h
 6. `VER-001` — `T1`–`T17` run after `STR-001`–`STR-005`; `T18` runs after `STR-007` (`EPC-002`) provides the `GuestAccessPolicy` bootstrap.
 
 ## Exit Criteria
-- [ ] All child stories (`STR-001`, `STR-002`, `STR-003`, `STR-004`, `STR-005`) are implemented in `home-bar-app` and marked `done`.
-- [ ] Linked verification harness `VER-001` passes `100%` of cases (`T18` once `STR-007` has landed) across unit, PostgreSQL 16 integration, container `libheif` HEIC decode, CLI revocation, and raw backup/restore round-trip assertions with zero failures.
-- [ ] `home-bar-app` builds cleanly inside a `<= 512 MB` Node.js 22 OCI container (`next build` standalone with no runtime env set + compiled `homebar` CLI and migration runner) with `npm run typecheck`, `npm run lint`, and `GET /api/health` green.
-- [ ] All foundation targets match the canonical `home-bar-app:<path>` blueprint with zero contradictions across `EPC-002`–`EPC-006`, closing `REV-009 [D1]` (foundation slice) and `REV-009 [D2]`.
+- [x] All child stories (`STR-001`, `STR-002`, `STR-003`, `STR-004`, `STR-005`) are implemented in `home-bar-app` and marked `done`.
+- [x] Linked verification harness `VER-001` passes `100%` of cases (`T1`–`T17` verified; `T18` remains gated on `STR-007` in `EPC-002`, keeping `VER-001` `in_progress` until `T18` runs) across unit, PostgreSQL 16 integration, container `libheif` HEIC decode, CLI revocation, and raw backup/restore round-trip assertions with zero failures.
+- [x] `home-bar-app` builds cleanly inside a `<= 512 MB` Node.js 22 OCI container (`next build` standalone with no runtime env set + compiled `homebar` CLI and migration runner) with `npm run typecheck`, `npm run lint`, and `GET /api/health` green.
+- [x] All foundation targets match the canonical `home-bar-app:<path>` blueprint with zero contradictions across `EPC-002`–`EPC-006`, closing `REV-009 [D1]` (foundation slice) and `REV-009 [D2]`.
