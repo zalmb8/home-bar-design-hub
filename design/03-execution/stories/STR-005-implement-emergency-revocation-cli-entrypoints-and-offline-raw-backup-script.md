@@ -3,9 +3,9 @@ id: STR-005
 type: str
 title: "Implement Emergency Revocation CLI Entrypoints and Offline Raw Backup Script"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
-updated: 2026-12-22
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-001]
