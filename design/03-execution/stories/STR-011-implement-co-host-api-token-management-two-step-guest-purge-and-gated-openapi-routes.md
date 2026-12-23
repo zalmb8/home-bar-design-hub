@@ -3,9 +3,9 @@ id: STR-011
 type: str
 title: "Implement Co-Host API Token Management, Two-Step Guest Purge, and Gated OpenAPI Routes"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-002]
@@ -108,6 +108,7 @@ Implement `COHOST_BROWSER`-only API Token CRUD and revocation (`/api/v1/tokens*`
 | `POST /api/v1/tokens` receives `ttlSeconds: 3599` or `ttlSeconds: 31536001` or `expiresAt` > 365 days out | Rejected with `422 VALIDATION_ERROR` listing min `3600` and max `31536000` (never clamped). |
 | `DELETE /api/v1/tokens/{nonexistentUuid}` | Returns `404 NOT_FOUND` (only after `COHOST_BROWSER` auth succeeds). |
 | `GET /api/v1/tokens` queried after `API_TOKEN_GENERATION` bump before startup reconciliation completes | Derived `status` evaluates `deploymentGen !== getEnv().API_TOKEN_GENERATION` as `"revoked"`, so `status=active` immediately returns `0` stale-generation tokens. |
+| OpenAPI `hb_pair_poll` security and exact operation list assertion *(routed from `STR-010` review `COR-N2`, `COR-N3`)* | Document `hb_pair_poll` cookie security on `POST /api/v1/promotion/pairings/claim` and assert the exact expected `EPC-002` `/api/v1/*` method + path list in `T24`. |
 
 ## Verification
 - Verified by `VER-002` cases `T21` (API Token CRUD, Hard Ban 1 for `admin` `API_TOKEN`, `[3600, 31536000]` `422` bounds, show-once secret, zero `idempotency_keys` caching, `creatorIsFormerCoHost` badge), `T22` (immediate individual & revoke-all API Token revocation including `Expired -> Revoked` & idempotency), `T23` (Step-2 guest `UserProfile` purge `409 CONFIRMATION_REQUIRED`, `409 REFERENCE_CONFLICT` for active Co-Host / Reviews / retained hides, atomic session + profile delete + avatar outbox + `ON DELETE SET NULL` + export exclusion), and `T24` (gated `GET /api/v1/openapi.json` matrix & OpenAPI 3.1.0 schema validity with zero live data).

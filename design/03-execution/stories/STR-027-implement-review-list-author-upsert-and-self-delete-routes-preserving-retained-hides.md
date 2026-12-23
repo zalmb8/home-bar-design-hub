@@ -5,7 +5,7 @@ title: "Implement Review List, Author Upsert, and Self-Delete Routes Preserving 
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-005]
@@ -156,6 +156,7 @@ Implement the transactional author Review domain service (`home-bar-app:src/modu
 | Author's `user_profiles` row purged (Step 2) while `PUT .../reviews/me` is in flight | `23503` on `reviews_author_user_id_fkey` → `401 GOOGLE_AUTH_REQUIRED`; nothing persisted. |
 | Target Cocktail hard-deleted concurrently during `PUT .../reviews/me` | Transaction detects missing Cocktail / FK `23503`, rolls back cleanly, and returns `404 NOT_FOUND`. |
 | `GET .../reviews` called with `?limit=101`, `?offset=-1`, or `?sort=dropTable` | Strict `422 VALIDATION_ERROR` via `parsePaginationParams` / `parseSortParam` (never clamped). |
+| Non-space whitespace comments (`"\n\t\u00A0"`) *(routed from `STR-026` review `DI-N1`)* | Preserve `normalizePlainText` order (strip control characters, `.trim()`, empty → `null`) and add a test proving `"\n\t\u00A0"` stores as `null` so SQL `btrim` and JS `.trim()` never disagree. |
 
 ## Verification
 

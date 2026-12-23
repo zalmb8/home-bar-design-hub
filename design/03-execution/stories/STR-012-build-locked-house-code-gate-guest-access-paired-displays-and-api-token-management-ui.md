@@ -5,7 +5,7 @@ title: "Build Locked House Code Gate, Guest Access, Paired Displays, and API Tok
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-002]
@@ -94,6 +94,7 @@ Build the four folded, `360px`+ mobile-first React Server Component + interactiv
 | Clipboard API (`navigator.clipboard.writeText`) unavailable or denied in mobile browser | Falls back to selectable read-only `<input>` / `<textarea>` with `"Select & copy"` hint so House Codes, Invite Links, and show-once API Tokens remain copyable. |
 | Co-Host session expires mid-interaction on `/admin/*` (`401 COHOST_SESSION_EXPIRED`) | Surfaces `"Session expired — please sign in again"` banner with direct link to `/auth/google/start?returnTo=${encodeURIComponent(currentPath)}`. |
 | `GET /api/v1/tokens` or `GET /api/v1/promotion/displays` returns `0` items | Renders clean empty-state card with direct call-to-action ("Create API Token" / "Approve a Pairing Code"). |
+| Unclaimed displays, `?code=` phishing guard, and `/gate` destination *(routed from `STR-010` review `DI-N2`, `SEC-N2`, `COR-N4`)* | Show `"Awaiting first check-in"` + Revoke for approved-but-unclaimed displays; NEVER auto-submit `/admin/displays/pair?code=` (require explicit Co-Host click with clear text stating it authorizes a new display screen); ensure `/gate` renders all `?error=entry_invalid` and `?authError=*` states cleanly. |
 
 ## Verification
 - Verified by `VER-002` Playwright cases `T25` (`/gate` zero-data SSR check, `360px` no horizontal scroll, House Code unlock + `429` countdown + `BAR_GUEST_AUTH_LOCKED` state) and `T26` (Co-Host `/admin/access`, `/admin/displays` + `/admin/displays/pair?code=`, and `/admin/tokens` show-once modal + `"Former Co-Host"` badge + `360px` zero horizontal scroll).
