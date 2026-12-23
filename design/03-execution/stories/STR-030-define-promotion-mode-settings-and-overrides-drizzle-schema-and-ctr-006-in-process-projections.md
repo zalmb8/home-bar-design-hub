@@ -3,7 +3,7 @@ id: STR-030
 type: str
 title: "Define Promotion Mode Settings and Overrides Drizzle Schema and CTR-006 In-Process Projections"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
