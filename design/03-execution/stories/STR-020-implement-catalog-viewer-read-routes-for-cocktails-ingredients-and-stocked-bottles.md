@@ -5,7 +5,7 @@ title: "Implement Catalog Viewer Read Routes for Cocktails, Ingredients, and Sto
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-22
 repos: [home-bar-app]
 links:
   parent: [EPC-004]
@@ -149,6 +149,7 @@ Implement the `CTR-003` Catalog Viewer read service (`src/modules/catalog/read-s
 | Caller passes valid nonexistent `?bottleId=<uuid>` or `?ingredientId=<uuid>` | `200 OK` with `{ items: [], pagination: { limit, offset, total: 0, hasMore: false } }`. |
 | `CTR-005` `getAggregateRatings` throws a PostgreSQL timeout/connection error | Fail closed with `503 SERVICE_UNAVAILABLE` (`retryable: true`); never emit `aggregateRating: null`. |
 | Cocktail has `0` photos and `0` visible Reviews | Returns `heroPhoto: null`, `photoCount: 0`, `photos: []`, `aggregateRating: { averageRating: null, reviewCount: 0 }`. |
+| Search query `?q=a%00b` contains U+0000 NUL byte *(routed from `STR-003` review `DI-N1`)* | Reject NUL bytes (`\0`) in `q` with `422 VALIDATION_ERROR` (either in `parseSearchQuery` or query validation) before binding to PostgreSQL `text` so it never triggers a `500`. |
 
 ## Verification
 

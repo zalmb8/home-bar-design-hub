@@ -5,7 +5,7 @@ title: "Implement Transactional Media Deletion Outbox Drain and 24-Hour Orphan B
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-22
 repos: [home-bar-app]
 links:
   parent: [EPC-003]
@@ -179,6 +179,7 @@ Implement the durable transactional `media_deletion_outbox` enqueue/drain helper
 | Unreferenced blob uploaded `23h 59m` ago (`< 24h` grace window) | Skipped (`skippedGraceWindow++`) by `reconcileOrphanMediaBlobs()`. |
 | Unreferenced blob uploaded `24h 01m` ago (`>= 24h` grace window) | Reclaimed (`orphansDeleted++`) via `MediaBlobStore.delete`. |
 | Referenced blob uploaded `90 days` ago | Preserved (`referenced++`); never deleted by orphan sweeper. |
+| `5s` live-avatar delete timeout, `.tmp-*` crash leftovers, or misrouted bare `404` *(routed from `STR-004` review `RES-N2`, `DI-N1`, `COR-N2`)* | Extend `MediaBlobStore.delete(key, opts?: { signal?: AbortSignal })` so `5s` avatar deletes genuinely abort in-flight R2 deletes before releasing the `FOR SHARE` row lock; optionally reclaim aged `.tmp-*` crash artifacts in `LocalFsMediaBlobStore`; verify endpoint config so a misrouted bare `404` does not silently drain outbox rows. |
 
 ## Verification
 

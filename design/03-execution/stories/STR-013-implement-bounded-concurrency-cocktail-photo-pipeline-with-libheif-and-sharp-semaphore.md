@@ -5,7 +5,7 @@ title: "Implement Bounded-Concurrency Cocktail Photo Pipeline with libheif and S
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-22
 repos: [home-bar-app]
 links:
   parent: [EPC-003]
@@ -160,6 +160,7 @@ Implement the synchronous, bounded-concurrency Cocktail Photo validation, `libhe
 | Small source photo (`400 × 300`) | `withoutEnlargement: true` preserves `400 × 300` across `thumb`, `detail`, and `display` (zero upscaling). |
 | 3rd concurrent upload while 2 `sharp` jobs run `> 3s` | 3rd caller times out at `3,000 ms` and receives `503 SERVICE_UNAVAILABLE` (`Retry-After: 5`, `retryable: true`). |
 | `thumb` and `detail` upload succeed, `display` R2 `put` fails | Best-effort `delete` removes `thumb.webp` and `detail.webp`; throw `503 SERVICE_UNAVAILABLE` (`retryable: true`). |
+| R2 endpoint hangs across multiple sequential `put` retries *(routed from `STR-004` review `RES-N1`)* | Because `R2MediaBlobStore` timeouts apply per SDK attempt (~45s across 3 attempts), enforce an overall upload timeout budget across the 3 derivative `put` calls so a stalled R2 endpoint cannot hold requests for `~135s`. |
 
 ## Verification
 

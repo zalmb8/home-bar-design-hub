@@ -3077,7 +3077,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-22",
       "path": "design/03-execution/stories/STR-013-implement-bounded-concurrency-cocktail-photo-pipeline-with-libheif-and-sharp-semaphore.md",
       "links": {
         "parent": [
@@ -3161,7 +3161,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-22",
       "path": "design/03-execution/stories/STR-015-implement-transactional-media-deletion-outbox-drain-and-24-hour-orphan-blob-sweeper.md",
       "links": {
         "parent": [
@@ -3374,7 +3374,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-22",
       "path": "design/03-execution/stories/STR-020-implement-catalog-viewer-read-routes-for-cocktails-ingredients-and-stocked-bottles.md",
       "links": {
         "parent": [
