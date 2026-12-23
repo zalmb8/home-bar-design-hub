@@ -3,7 +3,7 @@ id: STR-004
 type: str
 title: "Implement Provider-Agnostic MediaBlobStore Adapters and Media Deletion Outbox Schema"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-22
 repos: [home-bar-app]

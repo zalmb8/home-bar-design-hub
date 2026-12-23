@@ -3,7 +3,7 @@ id: STR-003
 type: str
 title: "Implement Shared HTTP Error Envelope, Strict Pagination, Headers, Cookies, and OpenAPI Registry"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-22
 repos: [home-bar-app]
