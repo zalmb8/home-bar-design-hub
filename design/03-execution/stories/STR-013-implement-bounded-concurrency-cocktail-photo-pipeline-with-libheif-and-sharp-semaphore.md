@@ -3,9 +3,9 @@ id: STR-013
 type: str
 title: "Implement Bounded-Concurrency Cocktail Photo Pipeline with libheif and Sharp Semaphore"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
-updated: 2026-12-22
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-003]

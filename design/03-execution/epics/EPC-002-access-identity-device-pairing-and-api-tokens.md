@@ -3,9 +3,9 @@ id: EPC-002
 type: epc
 title: "Access, Identity, Device Pairing, and API Tokens"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   implements: [CMP-001, CTR-001, CTR-002, DOM-001, DOM-002]
