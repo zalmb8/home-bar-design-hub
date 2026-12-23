@@ -115,6 +115,7 @@ Build the mobile-first (`360px`+) Co-Host Promotion Mode Settings & Zero-Token D
 | `0` eligible Cocktails exist in the bar | Preview renders the 0-slide Standby Welcome preview with non-scannable QR placeholder and `"0 eligible slides"` badge. |
 | PostgreSQL temporarily unavailable (`503 SERVICE_UNAVAILABLE`) on save | Unsaved form edits remain intact; non-destructive retryable error banner allows immediate retry. |
 | Co-Host session expires while editing (`401 COHOST_SESSION_EXPIRED`) | Displays re-authentication banner pointing to `/auth/google/start?returnTo=/admin/promotion`. |
+| Importing promotion bounds into client components *(routed from `STR-030` review `SEC-N1`)* | Do not import the shared bounds constants directly from `src/db/schema/promotion.ts` into `"use client"` components; pass them as props from the server component or move them to a schema-free constants module. |
 
 ## Verification
 

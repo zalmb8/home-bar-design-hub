@@ -219,6 +219,7 @@ Implement the server-side Promotion Mode engine (`src/modules/promotion/deck-ser
 | PostgreSQL error during deck assembly or settings `PUT` | Transaction rolls back cleanly; returns `503 SERVICE_UNAVAILABLE` (`retryable: true`). |
 | Calling `listMakeableCocktailsWithHeroAndKeyIngredients` *(routed from `STR-019` review `SEC-N2`)* | Authorize every request before calling projections, and never populate `includeCocktailIds` from untrusted guest or display input. |
 | High-Rater Comment payload size per Cocktail *(routed from `STR-026` review `RES-N2`)* | `getEligibleHighRaterComments` has no per-Cocktail cap; check overall deck payload size in deck assembly and consider a cap if needed. |
+| `ensurePromotionModeSettings` transaction isolation *(routed from `STR-030` review `DI-N1`)* | `ensurePromotionModeSettings` raises SQLSTATE `40001` under `REPEATABLE READ` if another session writes row `id = 1`; keep the settings `PUT` transaction at default `READ COMMITTED` or retry on `40001`. |
 
 ## Verification
 
