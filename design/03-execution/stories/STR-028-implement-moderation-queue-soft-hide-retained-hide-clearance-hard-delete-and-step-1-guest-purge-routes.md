@@ -3,7 +3,7 @@ id: STR-028
 type: str
 title: "Implement Moderation Queue, Soft-Hide, Retained-Hide Clearance, Hard-Delete, and Step-1 Guest Purge Routes"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]

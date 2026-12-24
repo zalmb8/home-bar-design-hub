@@ -3,7 +3,7 @@ id: STR-029
 type: str
 title: "Build Cocktail Review Form and Co-Host Moderation Dashboard UI"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
