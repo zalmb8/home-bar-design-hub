@@ -5,7 +5,7 @@ title: "Build Cocktail Review Form and Co-Host Moderation Dashboard UI"
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-005]
@@ -102,6 +102,7 @@ Build the folded, `360px`+ mobile-first React Server Component + selectively hyd
 | Cocktail is hard-deleted while guest submits Review (`404 NOT_FOUND`) | Renders non-blocking banner `"This Cocktail is no longer available."` with a link back to `/` (`FLW-002`). |
 | Server returns `422 VALIDATION_ERROR` with `details.fields` | Highlights the specific invalid field (`rating`, `comment`, or `reason`) inline without wiping other valid form inputs. |
 | Step-2 Guest Purge returns `409 REFERENCE_CONFLICT` (e.g., guest submitted a new Review between Step 1 and Step 2) | Displays clear non-destructive alert showing `{ remainingReviews, retainedHides }` and offers re-running Step 1 before retrying Step 2. |
+| Bidi override characters in Review comments *(routed from `STR-027` review `SEC-N2`)* | Plain-text normalization preserves Unicode bidi characters (e.g. `U+202E`); render comments, display names, and moderation reasons as escaped text inside bidi-isolated elements (`<bdi>` or CSS `unicode-bidi: isolate`) so untrusted text cannot visually reorder surrounding UI labels. |
 
 ## Verification
 
