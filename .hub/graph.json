@@ -1506,9 +1506,9 @@
       "type": "epc",
       "title": "Promotion Mode Engine and Unattended Display Client",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "path": "design/03-execution/epics/EPC-006-promotion-mode-engine-and-unattended-display-client.md",
       "links": {
         "implements": [
@@ -4304,7 +4304,7 @@
       "type": "ver",
       "title": "Promotion Mode Freshness, QR Watchdog, and 8-Hour Display Soak Verification",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
       "updated": "2026-12-24",
       "path": "design/03-execution/verification/VER-006-promotion-mode-freshness-qr-watchdog-and-8-hour-display-soak-verification.md",
