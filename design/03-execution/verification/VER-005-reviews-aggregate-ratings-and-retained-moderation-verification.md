@@ -3,7 +3,7 @@ id: VER-005
 type: ver
 title: "Reviews, Aggregate Ratings, and Retained Moderation Verification"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]

@@ -3,7 +3,7 @@ id: EPC-005
 type: epc
 title: "Reviews, Aggregate Ratings, and Retained Moderation"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
@@ -58,7 +58,7 @@ Deliver the complete, production-ready **Reviews** and **Moderated Review** vert
 
 ## Exit Criteria
 
-- [ ] All 5 child stories (`STR-025`, `STR-026`, `STR-027`, `STR-028`, `STR-029`) implemented in `home-bar-app` and marked `done`.
-- [ ] `VER-005` Vitest unit/PostgreSQL 16 integration suite (`tests/reviews/*.integration.test.ts`) and Playwright `360px` mobile UI suite (`tests/reviews/reviews-ui.e2e.spec.ts`, `--project=mobile-360`) passing with `0` failures and `0` skipped assertions.
-- [ ] `npm run typecheck`, `npm run lint`, and `npm run build` succeed cleanly in `home-bar-app`.
-- [ ] `GET /api/v1/openapi.json` publishes all ten `CTR-005` HTTP operations with exact `ADR-004` error envelopes, `admin`-scope annotations, and Hard Ban 3 documentation, and zero emails, raw Google avatar URLs, or `hidden_by_api_token_id` values leak through any response, projection, or UI render.
+- [x] All 5 child stories (`STR-025`, `STR-026`, `STR-027`, `STR-028`, `STR-029`) implemented in `home-bar-app` and marked `done`.
+- [x] `VER-005` Vitest unit/PostgreSQL 16 integration suite (`tests/reviews/*.integration.test.ts`) and Playwright `360px` mobile UI suite (`tests/reviews/reviews-ui.e2e.spec.ts`, `--project=mobile-360`) passing with `0` failures and `0` skipped assertions.
+- [x] `npm run typecheck`, `npm run lint`, and `npm run build` succeed cleanly in `home-bar-app`.
+- [x] `GET /api/v1/openapi.json` publishes all ten `CTR-005` HTTP operations with exact `ADR-004` error envelopes, `admin`-scope annotations, and Hard Ban 3 documentation, and zero emails, raw Google avatar URLs, or `hidden_by_api_token_id` values leak through any response, projection, or UI render.
