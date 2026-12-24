@@ -3,9 +3,9 @@ id: VER-004
 type: ver
 title: "Catalog, Inventory, Brand Search, and Photo Gallery Concurrency Verification"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-004]

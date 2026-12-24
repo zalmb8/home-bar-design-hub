@@ -3,7 +3,7 @@ id: STR-023
 type: str
 title: "Build Mobile-First Catalog Viewer and Cocktail Detail UI"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
@@ -127,6 +127,7 @@ Build the folded, guest-gated, mobile-first (`360px`+ zero horizontal scroll, `<
 | PostgreSQL returns transient `503` during RSC render | Route error boundary displays non-leaking retryable notice without exposing SQL or stack traces. |
 | Stale `authError` in Google sign-in retry `returnTo` *(routed from `STR-008` review `COR-N3`)* | Strip any existing `authError` query parameter when constructing `returnTo` for Google sign-in / retry links so a successful retry does not re-display the old notice. |
 | Server-Component auth gate & `includeTotalReviewCount: false` *(routed from `STR-020` PR #82 review `SEC-N1`)* | `read-service.ts` in-process helpers do not authenticate; every RSC page must call `authenticatePage()` strictly BEFORE any `read-service.ts` query and always pass `includeTotalReviewCount: false` on Catalog Viewer pages. |
+| Below-fold `AfterLoad` deferral for 4G LCP *(routed from `STR-023` PR #89 review `COR-N1`)* | Catalog cards at index `>= 2` mount their `loading="lazy"` `<img>` inside `AfterLoad.tsx` after `window` `load` (with a `<noscript>` fallback and fixed `4:3` box) so Chrome's lazy-image prefetch distance does not compete with above-the-fold Hero `thumb` LCP on throttled 4G (`< 2.0s` budget). |
 
 ## Verification
 
