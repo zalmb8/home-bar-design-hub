@@ -3,7 +3,7 @@ id: STR-028
 type: str
 title: "Implement Moderation Queue, Soft-Hide, Retained-Hide Clearance, Hard-Delete, and Step-1 Guest Purge Routes"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
@@ -192,6 +192,7 @@ Implement the transactional Co-Host and `admin`-`API Token` moderation domain se
 | Concurrent `POST .../hide` and `PUT .../reviews/me` on the same `(cocktail_id, author_user_id)` | Serialized via `lockReviewPair` inside PostgreSQL transaction, guaranteeing `reviews.visibility = 'hidden'` iff `review_hides` exists (`DOM-005` Invariant 2). |
 | `getCocktailSummaries` map key casing *(routed from `STR-019` review `COR-N2`)* | `getCocktailSummaries` keys its `Map` by PostgreSQL's lowercase UUIDs; always look up using lowercase DB-sourced IDs (or normalized lowercase UUIDs). |
 | `review_hides` insert racing a concurrent guest purge (`23503`) *(routed from `STR-011` review `DI-N3`)* | Handle PG `23503` cleanly if a `review_hides` insert waits on a concurrent Step-2 guest purge lock that deletes `user_profiles` before commit. |
+| Lock order & post-lock re-read *(routed from `STR-027` review `DI-N1`)* | Every `STR-028` writer of `reviews` or `review_hides` must take `lockAuthorReviews` first, then `lockReviewPair`, and routes keyed by `reviewId` or `hideId` must look up the pair, take both locks, then re-read the row before mutating. |
 
 ## Verification
 

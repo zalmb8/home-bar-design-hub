@@ -3678,7 +3678,7 @@
       "type": "str",
       "title": "Implement Review List, Author Upsert, and Self-Delete Routes Preserving Retained Hides",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-027-implement-review-list-author-upsert-and-self-delete-routes-preserving-retained-hides.md",
@@ -3722,7 +3722,7 @@
       "type": "str",
       "title": "Implement Moderation Queue, Soft-Hide, Retained-Hide Clearance, Hard-Delete, and Step-1 Guest Purge Routes",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-028-implement-moderation-queue-soft-hide-retained-hide-clearance-hard-delete-and-step-1-guest-purge-routes.md",
@@ -3767,7 +3767,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-029-build-cocktail-review-form-and-co-host-moderation-dashboard-ui.md",
       "links": {
         "parent": [
