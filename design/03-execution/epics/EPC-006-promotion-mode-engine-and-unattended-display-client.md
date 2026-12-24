@@ -3,9 +3,9 @@ id: EPC-006
 type: epc
 title: "Promotion Mode Engine and Unattended Display Client"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
-updated: 2026-12-23
+updated: 2026-12-24
 repos: [home-bar-app]
 links:
   implements: [CMP-004, CTR-006, DOM-006]
@@ -60,7 +60,7 @@ Deliver Home Bar's complete Promotion Mode vertical slice (`CMP-004`, `CTR-006`,
 
 ## Exit Criteria
 
-- [ ] All child stories (`STR-030`, `STR-031`, `STR-032`, `STR-033`, `STR-034`) implemented in `home-bar-app` and marked `done`.
-- [ ] All `VER-006` Vitest unit/integration tests and Playwright E2E/soak tests (`T1`–`T25`) pass with `0` failures and `0` skipped cases.
-- [ ] `GET /api/v1/openapi.json` publishes all four `CTR-006` endpoints (`GET /api/v1/promotion/deck`, `GET /api/v1/promotion/preview`, `GET` / `PUT /api/v1/promotion/settings`) with accurate schemas, security schemes, and Hard Ban 2 annotations.
-- [ ] Unattended `>= 8 hour` equivalent Playwright soak confirms flat recycled 2-slot DOM node count, bounded active `ObjectURL`s (`<= 2` Hero Photos + active slide's avatars), bounded Cache API (`<= 100` Hero Photos, `<= 100` avatars), `0` expired QR codes rendered, and strict `12-hour` cold-reload cache wipe with the browser fully offline.
+- [x] All child stories (`STR-030`, `STR-031`, `STR-032`, `STR-033`, `STR-034`) implemented in `home-bar-app` and marked `done`.
+- [x] All `VER-006` Vitest unit/integration tests and Playwright E2E/soak tests (`T1`–`T25`) pass with `0` failures and `0` skipped cases.
+- [x] `GET /api/v1/openapi.json` publishes all four `CTR-006` endpoints (`GET /api/v1/promotion/deck`, `GET /api/v1/promotion/preview`, `GET` / `PUT /api/v1/promotion/settings`) with accurate schemas, security schemes, and Hard Ban 2 annotations.
+- [x] Unattended `>= 8 hour` equivalent Playwright soak confirms flat recycled 2-slot DOM node count, bounded active `ObjectURL`s (`<= 2` Hero Photos + active slide's avatars), bounded Cache API (`<= 100` Hero Photos, `<= 100` avatars), `0` expired QR codes rendered, and strict `12-hour` cold-reload cache wipe with the browser fully offline.
