@@ -3678,7 +3678,7 @@
       "type": "str",
       "title": "Implement Review List, Author Upsert, and Self-Delete Routes Preserving Retained Hides",
       "altitude": "execution",
-      "status": "ready",
+      "status": "in_progress",
       "owner": "@zalmb8",
       "updated": "2026-12-23",
       "path": "design/03-execution/stories/STR-027-implement-review-list-author-upsert-and-self-delete-routes-preserving-retained-hides.md",
