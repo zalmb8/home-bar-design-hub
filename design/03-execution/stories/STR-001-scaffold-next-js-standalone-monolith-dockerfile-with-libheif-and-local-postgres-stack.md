@@ -147,6 +147,7 @@ Bootstrap the greenfield `home-bar-app` full-stack TypeScript repository with Ne
 | Next.js standalone tracer omits native `sharp` / `pg` modules | `serverExternalPackages: ["sharp", "pg"]` in `next.config.ts` ensures native modules remain loadable in `.next/standalone`. |
 | Local developer runs `npm run db:generate` without `DATABASE_URL` | `drizzle.config.ts` falls back safely to empty string for schema-diff generation while `db:migrate` fails fast with a clear missing-URL error. |
 | Crawler fetches `/robots.txt` or root `/` | `/robots.txt` returns `200 OK` with `Disallow: /`; root layout emits `noindex, nofollow` meta tags (paired with HTTP `X-Robots-Tag` from `STR-002`). |
+| `1 GB` container RAM update *(routed from Wave 0A PR #79 review `COR-N2`)* | Local container `app.mem_limit` in `docker-compose.yml` (and `README.md`) was raised from `512m` to `1g` (within `ADR-001`'s `>= 512 MB` spec) to give headroom for 40 MP progressive/interlaced photo transforms (`#22`). |
 
 ## Verification
 - Verified by `VER-001` (`home-bar-app:tests/foundation/runtime-health.integration.test.ts`, `home-bar-app:tests/foundation/root-shell.e2e.spec.ts`, and the Docker build and `libheif` HEIC decode probes).

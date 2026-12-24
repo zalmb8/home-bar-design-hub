@@ -166,6 +166,7 @@ Implement the `CTR-004` Cocktail, Canonical Ingredient, and Stocked Bottle mutat
 | Cookie `POST`/`PUT`/`PATCH`/`DELETE` with mismatched `Origin` | `400 BAD_REQUEST` (`details: { reason: "csrf_origin_mismatch" }`; never `403 FORBIDDEN_SCOPE`). |
 | `updated_at` has an insert default only *(routed from `STR-018` review `DI-N1`)* | Explicitly bump `cocktails.updated_at` on `PUT`/`PATCH` including recipe-only edits (`DOM-003`), and bump `canonical_ingredients.updated_at` on ingredient `PATCH`. |
 | Non-space whitespace in ingredient/bottle names *(routed from `STR-019` review `DI-N3`)* | Trim all Unicode whitespace (`.trim()`) on ingredient and bottle names before validation and persistence so tab/newline-only names cannot pass PostgreSQL `btrim()` and collapse to empty `keyIngredients[]` entries. |
+| Bounded JSON body reading & `Idempotency-Key` raw fingerprint *(routed from Wave 0B PR #77 review `RES-N2`, `DI-N1`)* | Always finish reading and validating the JSON request body (using `src/lib/http/json.ts`) strictly BEFORE acquiring any DB lock or transaction (`RES-N2`), and expose/capture the raw UTF-8 body bytes for `withIdempotencyKey`'s SHA-256 `requestFingerprint` (`DI-N1`). |
 
 ## Verification
 

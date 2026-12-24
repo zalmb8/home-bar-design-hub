@@ -132,6 +132,7 @@ Implement the SSRF-hardened, non-throwing, out-of-transaction Google reviewer av
 | Slow server stalls connect (`> 2s`) or transfer (`> 5s`) | `AbortController` cancels request; logs warning; returns `{ avatarHash16: null }`. |
 | Response exceeds `2 MB` (`2,097,153` bytes) or returns SVG / `5000 × 5000` PNG | Stream destroyed / decoder rejected; returns `{ avatarHash16: null }`. |
 | `MediaBlobStore.put` throws transient R2 error | Caught and logged; returns `{ avatarHash16: null }` so Google OIDC sign-in still succeeds. |
+| Wave 0A PR #79 media hardening *(routed `COR-N2`)* | Avatar transforms enforce a `10s` `sharp` `.timeout()` and pre-slot `> 100`-scan JPEG rejection (`jpeg-scans.ts`), degrading cleanly to `{ avatarHash16: null }` (`#23`). |
 
 ## Verification
 
