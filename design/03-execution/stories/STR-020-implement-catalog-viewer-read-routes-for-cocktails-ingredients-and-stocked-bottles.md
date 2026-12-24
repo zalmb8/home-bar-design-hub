@@ -3,7 +3,7 @@ id: STR-020
 type: str
 title: "Implement Catalog Viewer Read Routes for Cocktails, Ingredients, and Stocked Bottles"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]

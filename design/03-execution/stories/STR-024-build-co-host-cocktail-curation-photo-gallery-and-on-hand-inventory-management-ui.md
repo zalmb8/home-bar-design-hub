@@ -131,6 +131,7 @@ Build the folded, mobile-first (`360px`+ zero horizontal scroll) Co-Host **Cockt
 | Co-Host email is removed from `COHOST_ALLOWLIST` mid-edit (`403 FORBIDDEN_COHOST_REQUIRED`) | `clearAllCatalogDrafts()` immediately wipes all `hb_draft:*` `sessionStorage` entries and displays non-admin notice. |
 | Co-Host tries to delete a Stocked Bottle pinned by `"Empress French 75"` | Server returns `409 REFERENCE_CONFLICT`; UI displays `"Cannot delete — pinned by: Empress French 75"` with link to `/admin/cocktails`. |
 | `registerDraftCleanup` resilience & gate sign-out drafts *(routed from `STR-012` review `COR-N3`, `SEC-N1`)* | Cover `registerDraftCleanup` callbacks throwing or returning rejected promises (ensuring remaining cleanups and `hb_draft:*` sweep still run), and keep `403 FORBIDDEN_COHOST_REQUIRED` draft wipe wired so a de-allowlisted Co-Host's drafts are cleared even if they sign out from `/gate`. |
+| Bounded retry on `503 image_processing_timeout` *(routed from Wave 0A PR #79 review `RES-N3`)* | Never auto-loop retries on `503 SERVICE_UNAVAILABLE` (`image_pipeline_busy` or `image_processing_timeout`); surface the retryable notice and let the Co-Host click the explicit `"Retry"` button manually. |
 
 ## Verification
 
