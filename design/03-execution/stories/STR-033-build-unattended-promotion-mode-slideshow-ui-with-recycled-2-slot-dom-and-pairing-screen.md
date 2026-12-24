@@ -5,7 +5,7 @@ title: "Build Unattended Promotion Mode Slideshow UI with Recycled 2-Slot DOM an
 altitude: execution
 status: ready
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-24
 repos: [home-bar-app]
 links:
   parent: [EPC-006]
@@ -132,6 +132,7 @@ Build the full-screen, unattended Promotion Mode Display Client route (`src/app/
 | Reviewer `authorDisplayName` has 1 word, multiple spaces, or non-ASCII characters | `computeInitials` safely extracts 1–2 uppercase grapheme/code-point initials (fallback `"?"`) with zero runtime exceptions. |
 | Reviewer `comment` contains HTML-like characters (`<script>`, `<b>`) | Rendered strictly via React text nodes (plain text only, zero `dangerouslySetInnerHTML`). |
 | Display transitions from `ActiveOnline` to `Unpaired` mid-preload (revoked while `img.decode()` pending) | Cancellation generation counter revokes the orphaned `ObjectURL` immediately and unmounts slide slots cleanly. |
+| Integration notes from `STR-032` & `STR-031` reviews *(routed `SEC-N1`, `SEC-N2`, `COR-N1`–`COR-N4`, `RES-N1`, `RES-N4`–`RES-N6`, `STR-031 SEC-N1`)* | (1) `/promotion` SSR must serialize ONLY `{ initialPaired }` since `homebar-promo-shell-v1` survives wipes (`SEC-N1`); (2) Pass `onAuthWipeRequired` wired to `handleExternalStatusCode(401, code)` and an `AbortSignal` to `getCachedMediaBlob` (`SEC-N2`); (3) Do NOT mount `PairingScreen` while `state.isBooting === true` because `PairingScreen` wipes cache on mount (`COR-N1`); (4) `onPaired()` must call `controller.start()` after unpair (`triggerCheckInNow()` is a no-op while stopped) and wait for `onUnpaired` before restarting (`COR-N2`, `RES-N4`); (5) `onDeckUpdated` also fires for the cached deck on cold boot — do NOT use it as the "first `200`" trigger for `CACHE_SHELL`, and stage decks from `onDeckUpdated` rather than `onStateChange` (`COR-N3`); (6) `PairingScreen` must wipe `ETag`/deck on mount/re-pair so a new display session never gets a stale `304` (`STR-031 SEC-N1`); (7) Avoid lazy/dynamic `import()` chunks inside the `/promotion` display shell so SW HTML asset scraping captures all required chunks (`RES-N5`), and consider re-posting `CACHE_SHELL` on subsequent `200` check-ins if an earlier attempt had a transient asset failure (`RES-N1`); (8) For `T23`, block slide `N+1`'s media URL from the initial `200` prefetch or delete its Cache API entry before going offline (`COR-N4`), and alongside `T20` add a hung-server offline reload test verifying the SW's 10s navigation timeout fallback in a real browser (`RES-N6`). |
 
 ## Verification
 

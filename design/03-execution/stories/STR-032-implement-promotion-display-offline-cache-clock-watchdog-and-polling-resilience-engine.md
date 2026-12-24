@@ -3,7 +3,7 @@ id: STR-032
 type: str
 title: "Implement Promotion Display Offline Cache, Clock Watchdog, and Polling Resilience Engine"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-24
 repos: [home-bar-app]
@@ -161,6 +161,7 @@ Implement the browser-side Promotion Mode Display Client persistence, dual-clock
 | `429 RATE_LIMITED` returns `Retry-After: 45` while backoff step is `15s` | Next poll waits `>= 45s` (`Math.max(jitteredBackoff, retryAfterMs)`), with zero blocking modal and zero cache wipe. |
 | `IndexedDB` or Cache API throws `QuotaExceededError` / disabled in private mode | Storage operations catch and degrade gracefully to in-memory rotation without crashing slide timers or polling. |
 | Deck update contains `120` slides (hypothetical burst) | Cache API retains at most `100` Hero Photos and `100` avatars (`<= 100` per separate ceiling) and evicts retired URLs on every `200 OK`. |
+| Reconciled review notes *(routed from `STR-032` review `COR-N5` & `STR-031` review `SEC-N1`)* | A `200`/`304` with `<= 60s` of QR lifetime reports `DegradedOfflineQrExpired` (hiding the QR); `If-None-Match` is omitted whenever the QR is expired (`COR-Q1`); `public/promotion-sw.js` parses `/_next/static/` URLs from the fetched `/promotion` HTML and stores all assets before storing the document (`DI-1`); and `wipeDisplayCache()` clears the stored `ETag` and deck on every unpair or re-pair so a re-paired display never receives a stale `304` bound to an old display session (`STR-031 SEC-N1`). |
 
 ## Verification
 
