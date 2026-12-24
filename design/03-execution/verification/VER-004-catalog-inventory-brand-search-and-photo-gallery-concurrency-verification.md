@@ -3,7 +3,7 @@ id: VER-004
 type: ver
 title: "Catalog, Inventory, Brand Search, and Photo Gallery Concurrency Verification"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
@@ -50,10 +50,11 @@ export COHOST_ALLOWLIST="cohost@example.com"
 docker compose up -d --wait postgres_test
 npm run db:migrate
 
-# 2. Run pure Makeable & REV-002 [D3] brand-search unit suite
-npm run test -- tests/catalog/makeable-and-brand-search.test.ts
+# 2. Run pure unit suites (Makeable & REV-002 [D3] brand search, draft storage, page read-failure sanitization)
+npm run test -- tests/catalog/makeable-and-brand-search.test.ts tests/catalog/draft-storage.test.ts tests/catalog/page-read-failure.test.ts
 
-# 3. Run PostgreSQL 16 + LocalFs MediaBlobStore integration & concurrency suite
+# 3. Build standalone server (required by photo-gallery real-server RES-1 tests) and run PostgreSQL 16 + LocalFs MediaBlobStore integration & concurrency suite
+npm run build
 npm run test:integration -- \
   tests/catalog/schema.integration.test.ts \
   tests/catalog/projections.integration.test.ts \
@@ -69,6 +70,8 @@ npx playwright test tests/catalog/catalog-ui.e2e.spec.ts --project=mobile-360
 
 - `home-bar-app:tests/catalog/schema.integration.test.ts` (`T1`–`T4`)
 - `home-bar-app:tests/catalog/makeable-and-brand-search.test.ts` (`T5`–`T9`)
+- `home-bar-app:tests/catalog/draft-storage.test.ts` (draft storage & `AppHeader` cleanup resilience)
+- `home-bar-app:tests/catalog/page-read-failure.test.ts` (RSC catalog/admin DB read-failure log sanitization)
 - `home-bar-app:tests/catalog/projections.integration.test.ts` (`T10`–`T11`)
 - `home-bar-app:tests/catalog/read-routes.integration.test.ts` (`T12`–`T15`, plus `T6`–`T9` repeated through the real `GET /api/v1/cocktails` route handler against PostgreSQL: the full `REV-002 [D3]` truth table, multi-bottle substring and split-base cases, `%`/`_` wildcard literals, and `bottleId`)
 - `home-bar-app:tests/catalog/write-routes.integration.test.ts` (`T16`–`T21`)
