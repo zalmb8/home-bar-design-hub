@@ -158,6 +158,7 @@ Implement the transactional author Review domain service (`home-bar-app:src/modu
 | `GET .../reviews` called with `?limit=101`, `?offset=-1`, or `?sort=dropTable` | Strict `422 VALIDATION_ERROR` via `parsePaginationParams` / `parseSortParam` (never clamped). |
 | Non-space whitespace comments (`"\n\t\u00A0"`) *(routed from `STR-026` review `DI-N1`)* | Preserve `normalizePlainText` order (strip control characters, `.trim()`, empty → `null`) and add a test proving `"\n\t\u00A0"` stores as `null` so SQL `btrim` and JS `.trim()` never disagree. |
 | Concurrent guest purge `23503` & OpenAPI `T24` filter *(routed from `STR-011` review `DI-N3`, `COR-N3`)* | Keep explicit `23503` handling when a Review insert waits on a concurrent guest purge lock; if this is the first story after `EPC-002` to register routes in `src/lib/openapi/manifest.ts`, filter `T24` in `tests/access/routes-tokens-purge-openapi.integration.test.ts` to `EPC-002` paths. |
+| Concurrent Cocktail hard-delete `23503` → `404` *(routed from `STR-021` PR #87 review `DI-N1`)* | A concurrent `PUT .../reviews/me` waiting on `DELETE /api/v1/cocktails/{id}` fails with SQLSTATE `23503` (`reviews_cocktail_id_fkey`) once the delete commits; ensure `STR-027` maps that FK violation to `404 NOT_FOUND` and `VER-005` exercises the HTTP-level race alongside `VER-004`'s SQL probe. |
 
 ## Verification
 
