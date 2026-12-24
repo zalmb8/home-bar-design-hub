@@ -3,7 +3,7 @@ id: STR-022
 type: str
 title: "Implement Cocktail Photo Gallery Routes with Out-of-Tx Upload and Atomic Hero Auto-Promotion"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
