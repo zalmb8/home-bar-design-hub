@@ -3,9 +3,9 @@ id: STR-031
 type: str
 title: "Implement Promotion Deck Assembly, Strong ETag Check-In, Zero-Token Preview, and Settings Routes"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
-updated: 2026-12-23
+updated: 2026-12-24
 repos: [home-bar-app]
 links:
   parent: [EPC-006]
