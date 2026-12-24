@@ -3,7 +3,7 @@ id: STR-033
 type: str
 title: "Build Unattended Promotion Mode Slideshow UI with Recycled 2-Slot DOM and Pairing Screen"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-24
 repos: [home-bar-app]
@@ -57,7 +57,7 @@ Build the full-screen, unattended Promotion Mode Display Client route (`src/app/
 1. **Zero-Data Server Gate (`src/app/promotion/page.tsx`, `NFR-001`, `CTR-002`):**
    - Export `dynamic = "force-dynamic"` and `metadata = { title: "Home Bar — Promotion Mode", robots: { index: false, follow: false } }`.
    - Call `STR-009`'s `authenticatePage({ allowedPrincipals: ["DISPLAY_SESSION"], isPromotionRoute: true, isCheckIn: false, failureMode: "promotion_pairing_screen" } satisfies RoutePolicy)`, which reads Next.js `headers()` / `cookies()`. (`isCheckIn: false` guarantees HTML navigation never writes `last_check_in_at`; only `GET /api/v1/promotion/deck` counts as a check-in per `CTR-002`.)
-   - **Strict Zero-Data SSR Rule:** NEVER query or pass Cocktails, Hero Photos, Reviews, or Rolling QR Tokens from the Server Component. Pass only `{ initialPaired: boolean }` (`true` iff `DISPLAY_SESSION` verified; `false` for anonymous, revoked/expired display, Co-Host without `hb_display`, or Guest Pass without `hb_display`). A Server Component never emits `Set-Cookie`; a stale `hb_display` is cleared by the pairing Route Handler (§2).
+   - **Strict Zero-Data SSR Rule:** NEVER query or pass Cocktails, Hero Photos, Reviews, or Rolling QR Tokens from the Server Component. Pass only `{ initialPaired: boolean }` (`true` when `DISPLAY_SESSION` is verified, or when the server cannot decide (`503`/`429`), so an outage never wipes a working display and the deck route settles it; `false` for anonymous, revoked/expired display, Co-Host without `hb_display`, or Guest Pass without `hb_display`). A Server Component never emits `Set-Cookie`; a stale `hb_display` is cleared by the pairing Route Handler (§2).
    - Render a clean full-viewport (`h-dvh w-screen overflow-hidden bg-neutral-950 text-neutral-100 select-none`) container hosting `<PromotionDisplayShell initialPaired={initialPaired} />` with zero main-app navigation chrome.
 2. **Minimal Unpaired Pairing Code / Pairing QR Screen (`PairingScreen.tsx`, `FLW-003`, `CTR-002`):**
    - On mount in `Unpaired` state, call `wipeDisplayCache()` first to guarantee zero stale cached Cocktail data remains, then issue `POST /api/v1/promotion/pairings` (`credentials: "same-origin"`, body `{}`). If that **initial** request returns `401 DISPLAY_SESSION_*` (the response clears the stale `hb_display` cookie), retry exactly once.
@@ -80,7 +80,7 @@ Build the full-screen, unattended Promotion Mode Display Client route (`src/app/
        3. Create `heroObjectUrl = URL.createObjectURL(blob)`, preload via `const img = new Image(); img.src = heroObjectUrl; await img.decode();` (with `AbortSignal` / generation counter check so cancelled preloads immediately revoke `heroObjectUrl` without leaking).
        4. Resolve `slideNext.highRaterComments`'s unique non-null `authorAvatarUrl`s via `getCachedMediaBlob(avatarUrl)` into managed `ObjectURL`s for `incomingSlot` (any `null` or cache-miss avatar resolves to `null`, triggering the deterministic initials badge without blocking transition).
        5. Commit `incomingSlot` state and flip `activeSlot = incomingSlot`.
-       6. Immediately after the transition completes (`550 ms` chained `setTimeout` or `transitionend` with fallback timer), call `revokeSlotUrls(retiredSlot)` so active unrevoked `ObjectURL`s stay strictly bounded at **`<= 2` Hero Photos + active slide's avatars** (`<= 1` Hero Photo at steady state between transitions).
+       6. Immediately after the transition completes (`550 ms` chained `setTimeout` or `transitionend` with fallback timer), call `revokeSlotUrls(retiredSlot)` so active unrevoked `ObjectURL`s stay strictly bounded at **`<= 2` Hero Photos + active slide's avatars** (at steady state, the visible slide and the preloaded next slide, per `ADR-004` §4.5).
      - **Uncached/Corrupt Hero Photo Preload Failure (`CMP-004` Failure Modes):** If `getCachedMediaBlob` returns `null` or `img.decode()` rejects, revoke any allocated `ObjectURL`, log a non-blocking warning, skip that slide for the current cycle, and try the next slide in the deck (up to `slides.length` attempts before falling back to standby without displaying a broken/blank `<img>` or tight crash loop).
 4. **Chained Slide Rotation, Conditional In-Slide Comment Rotation & Immediate Freshness Swap (`NFR-003`, `DOM-006` Invariants 2 & 8):**
    - **Slide Rotation Timer:** Strictly chained `setTimeout(..., deck.rotationSettings.slideDurationSeconds * 1000)` scheduled **after** the current slide finishes transitioning (never `setInterval`). When `deck.slides.length === 1`, hold the single slide without pointless decode churn while still applying `pendingDeck` / QR updates on check-in.

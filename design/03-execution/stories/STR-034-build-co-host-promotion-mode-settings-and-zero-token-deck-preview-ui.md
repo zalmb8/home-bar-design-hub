@@ -3,7 +3,7 @@ id: STR-034
 type: str
 title: "Build Co-Host Promotion Mode Settings and Zero-Token Deck Preview UI"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-24
 repos: [home-bar-app]
