@@ -3,7 +3,7 @@ id: STR-021
 type: str
 title: "Implement Cocktail, Ingredient, and Stocked Bottle Mutation Routes with Deletion Race Guards"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
@@ -167,6 +167,7 @@ Implement the `CTR-004` Cocktail, Canonical Ingredient, and Stocked Bottle mutat
 | `updated_at` has an insert default only *(routed from `STR-018` review `DI-N1`)* | Explicitly bump `cocktails.updated_at` on `PUT`/`PATCH` including recipe-only edits (`DOM-003`), and bump `canonical_ingredients.updated_at` on ingredient `PATCH`. |
 | Non-space whitespace in ingredient/bottle names *(routed from `STR-019` review `DI-N3`)* | Trim all Unicode whitespace (`.trim()`) on ingredient and bottle names before validation and persistence so tab/newline-only names cannot pass PostgreSQL `btrim()` and collapse to empty `keyIngredients[]` entries. |
 | Bounded JSON body reading & `Idempotency-Key` raw fingerprint *(routed from Wave 0B PR #77 review `RES-N2`, `DI-N1`)* | Always finish reading and validating the JSON request body (using `src/lib/http/json.ts`) strictly BEFORE acquiring any DB lock or transaction (`RES-N2`), and expose/capture the raw UTF-8 body bytes for `withIdempotencyKey`'s SHA-256 `requestFingerprint` (`DI-N1`). |
+| Upper bound on `recipeItems` per Cocktail *(routed from `STR-020` PR #82 review `RES-N3`)* | Validate a reasonable upper bound on `recipeItems` array length (e.g., `<= 50`) so a single Cocktail write cannot create unbounded rows loaded by `read-service.ts`. |
 
 ## Verification
 
