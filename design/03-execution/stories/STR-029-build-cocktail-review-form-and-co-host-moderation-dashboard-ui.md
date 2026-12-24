@@ -3,7 +3,7 @@ id: STR-029
 type: str
 title: "Build Cocktail Review Form and Co-Host Moderation Dashboard UI"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
@@ -60,7 +60,7 @@ Build the folded, `360px`+ mobile-first React Server Component + selectively hyd
    - **Anonymous `GUEST_PASS` / Stale-`hb_identity` CTA:** When `viewerMode === "guest_pass"` (or after `PUT`/`DELETE .../reviews/me` returns `401 GOOGLE_AUTH_REQUIRED`), render a touch-friendly link button `"Sign in with Google to rate & review"` targeting `/auth/google/start?returnTo=/cocktails/{cocktailId}` (URL-encoded `returnTo` query parameter matching `STR-008`).
    - **Authenticated Review Form (`ReviewForm.tsx`):**
      - **Half-Star Selector:** `9` discrete `0.5`-star values (`1.0`, `1.5`, `2.0`, `2.5`, `3.0`, `3.5`, `4.0`, `4.5`, `5.0`) implemented as an accessible radio group (`role="radiogroup"`) with `>= 44px` tap targets and clear selected value readout (e.g., `"4.5 out of 5 stars"`), fitting cleanly within `360px` width without horizontal scroll.
-     - **Comment Textarea & Live Code-Point Counter:** Optional plain-text `<textarea>` computing live length via `Array.from(value.replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim()).length` (matching `STR-027`'s server normalization!) and displaying `${count} / 1000` with clear error styling when `count > 1000`.
+     - **Comment Textarea & Live Code-Point Counter:** Optional plain-text `<textarea>` computing live length via `Array.from(value.replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "").trim().normalize("NFC")).length` (skipping `.normalize("NFC")` past `max * 8` UTF-16 units to prevent combining-mark freezes, matching `STR-027`'s server normalization and `CTR-005`, updated per `STR-029` review `COR-N1`) and displaying `${count} / 1000` with clear error styling when `count > 1000`.
      - **Visible Promotion Mode Featuring Notice (`FLW-002`, `REV-002 [S3]`):** Always rendered inside the form above the submit button: *"Comments rated 4.0 stars or higher may be displayed with your Google display name and profile photo on the bar's room-visible Promotion Mode screen. Household Co-Hosts may hide any Review."*
      - **Prefill, Upsert & Self-Delete:** When `viewerReview !== null`, prefill `rating` and `comment`, label primary button `"Update Review"` (vs. `"Submit Review"`), call `PUT /api/v1/cocktails/${cocktailId}/reviews/me` (`credentials: "same-origin"`, `Content-Type: application/json`), update `aggregate`, `viewerReview`, and refresh visible items immediately on `200`/`201`. Provide a `"Delete My Review"` button behind an inline confirmation step calling `DELETE /api/v1/cocktails/${cocktailId}/reviews/me`, clearing the form and updating `aggregate` on `200 OK`. Never render internal moderation `reason` (not present on `viewerReview`).
    - **Visible Reviews List:** Renders each `VisibleReviewItem` (`ReviewerAvatar`, `displayName`, star rating, escaped plain-text comment, formatted timestamp), sort dropdown (`Newest`, `Oldest`, `Highest Rated`, `Lowest Rated` → `-updatedAt`, `updatedAt`, `-rating`, `rating`), and `"Load more"` pagination button (shown while `hasMore`) fetching `GET /api/v1/cocktails/${cocktailId}/reviews?limit=50&offset=${items.length}&sort=...`; the next offset is always derived from the rows already loaded, and changing `sort` reloads from `offset=0`.

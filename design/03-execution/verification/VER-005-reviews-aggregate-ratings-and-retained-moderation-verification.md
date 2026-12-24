@@ -3,9 +3,9 @@ id: VER-005
 type: ver
 title: "Reviews, Aggregate Ratings, and Retained Moderation Verification"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-23
 repos: [home-bar-app]
 links:
   parent: [EPC-005]
