@@ -3,9 +3,9 @@ id: VER-006
 type: ver
 title: "Promotion Mode Freshness, QR Watchdog, and 8-Hour Display Soak Verification"
 altitude: execution
-status: ready
+status: in_progress
 owner: "@zalmb8"
-updated: 2026-12-21
+updated: 2026-12-24
 repos: [home-bar-app]
 links:
   parent: [EPC-006]
@@ -110,6 +110,9 @@ DATABASE_URL="$TEST_DATABASE_URL" npx playwright test --project=mobile-360 tests
 - **Optional Real-Time Long-Run Soak Profile (`NFR-003`):** `display-soak.e2e.spec.ts` supports an opt-in environment variable `SOAK_REALTIME_MINUTES=480` for nightly/pre-release real-wall-clock 8-hour validation against a running container (`512 MB` RAM limit per `ADR-001`), asserting the exact same flat DOM, `<= 2` Hero `ObjectURL`, `<= 100`/`<= 100` Cache API, and `< 25 MB` heap growth invariants without virtual-clock acceleration.
 - **Zero Credential & PII Leakage (`NFR-001`):** Across `T4`–`T25`, assert every `/api/v1/promotion/*` response emits `X-Robots-Tag: noindex, nofollow` and `X-Request-Id`, `0` email addresses or raw `googleusercontent.com` URLs appear in any deck/preview/settings payload, and `0` `hb_display` tokens appear in `IndexedDB`, `localStorage`, `sessionStorage`, or Cache API.
 - **Zero Overlapping `setInterval` Drift (`ADR-004` §4.5):** Static/runtime check in `offline-watchdog-polling.test.ts` and `display-soak.e2e.spec.ts` asserts `window.setInterval` invocation count equals `0` inside `src/modules/promotion/client/*` and `src/components/promotion/*` (all polling, watchdog, slide, and comment timers use strictly chained `setTimeout`).
+
+- **Display Coverage Gaps *(routed from the `STR-033` review, `COR-N5`)*:** `display-client.e2e.spec.ts` also asserts regeneration after a `401 PAIRING_CODE_INVALID` claim, silent backoff on a pairing `429`, the wipe of a seeded stale cache on an unpaired visit, standby with an expired QR (`0` QR codes in DOM), and the `CACHE_SHELL` re-post after a failed attempt.
+- **Before First Release *(routed from the `STR-033` review, `COR-N4`)*:** Scan a slide QR and the Pairing QR with a physical phone from viewing distance, and run the real-time soak profile, which must also check total and after-unmount `ObjectURL` counts and `0` expired QR codes, with avatars seeded. These are manual pre-release checks and do not gate the automated `T1`–`T25` pass.
 
 ## Pass Criteria
 
