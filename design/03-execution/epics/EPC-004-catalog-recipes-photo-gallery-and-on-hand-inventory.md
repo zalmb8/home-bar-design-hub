@@ -3,7 +3,7 @@ id: EPC-004
 type: epc
 title: "Catalog, Recipes, Photo Gallery, and On-Hand Inventory"
 altitude: execution
-status: in_progress
+status: done
 owner: "@zalmb8"
 updated: 2026-12-23
 repos: [home-bar-app]
@@ -63,7 +63,7 @@ Deliver the complete, production-ready Catalog, Recipe, Photo Gallery metadata, 
 
 ## Exit Criteria
 
-- [ ] All seven child stories (`STR-018`–`STR-024`) implemented in `home-bar-app` and marked `done`.
-- [ ] All `VER-004` automated Vitest (`tests/catalog/*.test.ts`) and Playwright (`tests/catalog/*.e2e.spec.ts`, `--project=mobile-360`) verification tests pass against PostgreSQL 16 and local `MediaBlobStore` with `0` errors and `0` skipped cases.
-- [ ] `GET /api/v1/openapi.json` publishes every `CTR-003` and `CTR-004` route—including sole OpenAPI ownership of all `/api/v1/cocktails/{cocktailId}/photos*` operations—with complete Zod-generated request/response/error schemas.
-- [ ] Playwright verifies `360px` zero horizontal overflow across Catalog Viewer, Cocktail Detail, Co-Host Curation, and Co-Host Inventory pages, and `< 2.0s` throttled 4G mobile LCP on the Catalog Viewer.
+- [x] All seven child stories (`STR-018`–`STR-024`) implemented in `home-bar-app` and marked `done`.
+- [x] All `VER-004` automated Vitest (`tests/catalog/*.test.ts`) and Playwright (`tests/catalog/*.e2e.spec.ts`, `--project=mobile-360`) verification tests pass against PostgreSQL 16 and local `MediaBlobStore` with `0` errors and `0` skipped cases.
+- [x] `GET /api/v1/openapi.json` publishes every `CTR-003` and `CTR-004` route—including sole OpenAPI ownership of all `/api/v1/cocktails/{cocktailId}/photos*` operations—with complete Zod-generated request/response/error schemas.
+- [x] Playwright verifies `360px` zero horizontal overflow across Catalog Viewer, Cocktail Detail, Co-Host Curation, and Co-Host Inventory pages, and `< 2.0s` throttled 4G mobile LCP on the Catalog Viewer.
