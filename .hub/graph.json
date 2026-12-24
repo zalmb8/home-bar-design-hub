@@ -3850,7 +3850,7 @@
       "type": "str",
       "title": "Implement Promotion Deck Assembly, Strong ETag Check-In, Zero-Token Preview, and Settings Routes",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
       "updated": "2026-12-24",
       "path": "design/03-execution/stories/STR-031-implement-promotion-deck-assembly-strong-etag-check-in-zero-token-preview-and-settings-routes.md",
@@ -3894,7 +3894,7 @@
       "type": "str",
       "title": "Implement Promotion Display Offline Cache, Clock Watchdog, and Polling Resilience Engine",
       "altitude": "execution",
-      "status": "in_progress",
+      "status": "done",
       "owner": "@zalmb8",
       "updated": "2026-12-24",
       "path": "design/03-execution/stories/STR-032-implement-promotion-display-offline-cache-clock-watchdog-and-polling-resilience-engine.md",
@@ -3939,7 +3939,7 @@
       "altitude": "execution",
       "status": "ready",
       "owner": "@zalmb8",
-      "updated": "2026-12-21",
+      "updated": "2026-12-24",
       "path": "design/03-execution/stories/STR-033-build-unattended-promotion-mode-slideshow-ui-with-recycled-2-slot-dom-and-pairing-screen.md",
       "links": {
         "parent": [
