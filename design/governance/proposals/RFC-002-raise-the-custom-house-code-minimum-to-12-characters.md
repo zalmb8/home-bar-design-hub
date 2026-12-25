@@ -15,7 +15,7 @@ links:
 ## Problem Statement
 `CTR-002` and `DOM-002` let a **Household Co-Host** or an `admin`-scoped **API Client** set a custom **House Code** of `6..64` characters. Wrong guesses are limited per client address (`ADR-004` Section 3.2), but someone who can guess from many addresses gets that limit many times over. Short custom codes are the easiest to guess that way.
 
-The maintainer chose a 12-character minimum in `home-bar` issue #128. The approved documents still say 6.
+The maintainer chose a 12-character minimum in `home-bar` issue #128. The approved documents still say 6, and so does the accepted `ADR-002`.
 
 ## Proposed Design
 1. **Setting a code:** a custom **House Code** must be `12..64` characters after trimming, NFC normalization and uppercasing. Anything else returns `422 VALIDATION_ERROR`, as today.
@@ -40,6 +40,7 @@ Once this proposal is accepted, amend the approved documents on a dedicated PR w
 
 - **`CTR-002`:** change `6..64` to `12..64` and `< 6` to `< 12` in the rotation request and the `VALIDATION_ERROR` row, and replace the `VESPER-42` examples, which would no longer be valid.
 - **`DOM-002`:** change `6..64` to `12..64` for the `rotateHouseCode()` transition. In the `houseCodeHash` row, note that codes set earlier may be shorter.
+- **`ADR-002`:** change the stated minimum from 6 to 12 characters.
 - **`VER-002`:** replace the `VESPER-42` code in `T18` with one of at least 12 characters.
 
 `STR-007`, `STR-010` and `STR-012` are `done` and stay as historical records.
