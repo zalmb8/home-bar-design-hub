@@ -5,11 +5,11 @@ title: "Guest Access, Auth, Pairing, and API Token API"
 altitude: logical
 status: approved
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-24
 links:
   parent: [SYS-001]
   governed_by: [NFR-001, NFR-003, NFR-004, ADR-002, ADR-004]
-  informed_by: [RFC-001]
+  informed_by: [RFC-001, RFC-002]
 ---
 
 # CTR-002: Guest Access, Auth, Pairing, and API Token API
@@ -119,12 +119,12 @@ Because `hb_identity`, `hb_guest_pass`, and `hb_display` all use `Path=/` on the
 ### 2. Rotate House Code (`POST /api/v1/access/house-code`) — `REV-004 [D6]`
 ```json
 {
-  "houseCode": "VESPER-42",
+  "houseCode": "VESPER-MARTINI-42",
   "confirmEpochRotation": true
 }
 ```
 - `confirmEpochRotation`: **Required boolean `true`**. Omitting it or passing `false` returns `409 CONFIRMATION_REQUIRED`.
-- `houseCode`: Optional string (`6..64` chars after trim/NFC/uppercase) or `null`. When omitted or `null`, the server generates an 8-character CSPRNG code formatted `XXXX-XXXX` drawn from the 32-character unambiguous uppercase alphabet (excluding `0`, `O`, `1`, `I`, `L`). Passing a whitespace-only string (e.g., `"   "`) fails validation with `422 VALIDATION_ERROR` (`< 6` chars after trim) rather than auto-generating.
+- `houseCode`: Optional string (`12..64` chars after trim/NFC/uppercase, `RFC-002`) or `null`. The minimum applies only when a code is set: a shorter code set earlier still unlocks until it is rotated. When omitted or `null`, the server generates an 8-character CSPRNG code formatted `XXXX-XXXX` drawn from the 32-character unambiguous uppercase alphabet (excluding `0`, `O`, `1`, `I`, `L`). Passing a whitespace-only string (e.g., `"   "`) fails validation with `422 VALIDATION_ERROR` (`< 12` chars after trim) rather than auto-generating.
 
 ### 3. Generate Invite Link (`POST /api/v1/access/invite-links`) — `REV-004 [D4]`
 ```json
@@ -221,7 +221,7 @@ Because `hb_identity`, `hb_guest_pass`, and `hb_display` all use `Path=/` on the
 ### 3. View / Rotate House Code (`GET` / `POST /api/v1/access/house-code` — `200 OK`)
 ```json
 {
-  "houseCode": "VESPER-42",
+  "houseCode": "VESPER-MARTINI-42",
   "accessEpoch": 5,
   "rotatedAt": "2026-12-18T21:20:00Z"
 }
@@ -439,7 +439,7 @@ All `/api/v1/*` error responses use the standard `ADR-004` JSON error envelope (
 | `REFERENCE_CONFLICT` | `409` | Guest profile purge (`DELETE /api/v1/users/{userId}`) rejected because target is an active allowlisted Co-Host or still has Reviews or retained hides (`details: { isActiveCoHost, remainingReviews, retainedHides }`). | No |
 | `IDEMPOTENCY_KEY_CONFLICT` | `409` | Reused `Idempotency-Key` with a different request payload on a supported `POST` route. | No |
 | `CONFIRMATION_REQUIRED` | `409` | Destructive mutation omitted its required confirmation flag: `confirmEpochRotation: true` on `POST /api/v1/access/house-code` (**`REV-004 [D6]`**) or `confirm=true` on `DELETE /api/v1/users/{userId}`. `details: { requiredField, impact }`. | No |
-| `VALIDATION_ERROR` | `422` | Domain/schema constraint violation, including Invite Link `ttlSeconds` outside `[3600, 604800]` (**`REV-004 [D4]`**), API Token `ttlSeconds` outside `[3600, 31536000]` (**`REV-004 [D1]`**), House Code `< 6` (including whitespace-only strings) or `> 64` chars, invalid pagination bounds, or conflicting `ttlSeconds` + `expiresAt`. `details: { fields: [...] }`. | No |
+| `VALIDATION_ERROR` | `422` | Domain/schema constraint violation, including Invite Link `ttlSeconds` outside `[3600, 604800]` (**`REV-004 [D4]`**), API Token `ttlSeconds` outside `[3600, 31536000]` (**`REV-004 [D1]`**), custom House Code `< 12` (including whitespace-only strings) or `> 64` chars on rotation, invalid pagination bounds, or conflicting `ttlSeconds` + `expiresAt`. `details: { fields: [...] }`. | No |
 | `RATE_LIMITED` | `429` | Rate-limit quota exceeded. Paired with `Retry-After` and `X-RateLimit-*` headers and `details: { retryAfterSeconds, bucket }`. On browser `/enter/qr` and `/enter/invite` routes, renders the zero-data locked House Code HTML gate screen (`429` + `Retry-After`) rather than JSON. | Yes |
 | `INTERNAL_ERROR` | `500` | Unexpected server error (details logged internally with `requestId`). | Yes |
 | `SERVICE_UNAVAILABLE` | `503` | Transient PostgreSQL, media storage, or Google OIDC unavailability (fails closed). | Yes |

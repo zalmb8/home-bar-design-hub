@@ -186,11 +186,12 @@
       "altitude": "logical",
       "status": "accepted",
       "owner": "@zalmb8",
-      "updated": "2026-12-18",
+      "updated": "2026-12-24",
       "path": "design/governance/decisions/ADR-002-authentication-session-lifetimes-and-api-token-architecture.md",
       "links": {
         "informed_by": [
-          "RFC-001"
+          "RFC-001",
+          "RFC-002"
         ]
       },
       "reverse_links": {
@@ -736,7 +737,7 @@
       "altitude": "logical",
       "status": "approved",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-24",
       "path": "design/02-logical/contracts/CTR-002-guest-access-auth-pairing-and-api-token-api.md",
       "links": {
         "parent": [
@@ -750,7 +751,8 @@
           "NFR-004"
         ],
         "informed_by": [
-          "RFC-001"
+          "RFC-001",
+          "RFC-002"
         ]
       },
       "reverse_links": {
@@ -1067,7 +1069,7 @@
       "altitude": "logical",
       "status": "approved",
       "owner": "@zalmb8",
-      "updated": "2026-12-19",
+      "updated": "2026-12-24",
       "path": "design/02-logical/domain-models/DOM-002-guest-access-policy-display-sessions-and-api-tokens.md",
       "links": {
         "parent": [
@@ -1082,7 +1084,8 @@
           "NFR-004"
         ],
         "informed_by": [
-          "RFC-001"
+          "RFC-001",
+          "RFC-002"
         ]
       },
       "reverse_links": {
@@ -2573,7 +2576,7 @@
       "type": "rfc",
       "title": "Raise the Custom House Code Minimum to 12 Characters",
       "altitude": "logical",
-      "status": "open",
+      "status": "accepted",
       "owner": "@zalmb8",
       "updated": "2026-12-24",
       "path": "design/governance/proposals/RFC-002-raise-the-custom-house-code-minimum-to-12-characters.md",
@@ -2583,7 +2586,14 @@
           "DOM-002"
         ]
       },
-      "reverse_links": {}
+      "reverse_links": {
+        "informs": [
+          "ADR-002",
+          "CTR-002",
+          "DOM-002",
+          "VER-002"
+        ]
+      }
     },
     "STR-001": {
       "id": "STR-001",
@@ -4141,7 +4151,7 @@
       "altitude": "execution",
       "status": "done",
       "owner": "@zalmb8",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "path": "design/03-execution/verification/VER-002-access-identity-pairing-and-api-token-security-verification.md",
       "links": {
         "parent": [
@@ -4158,7 +4168,8 @@
           "NFR-004"
         ],
         "informed_by": [
-          "RFC-001"
+          "RFC-001",
+          "RFC-002"
         ]
       },
       "reverse_links": {

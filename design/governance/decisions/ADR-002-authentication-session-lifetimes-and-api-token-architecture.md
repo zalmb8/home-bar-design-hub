@@ -5,9 +5,9 @@ title: "Authentication, Session Lifetimes, and API Token Architecture"
 altitude: logical
 status: accepted
 owner: "@zalmb8"
-updated: 2026-12-18
+updated: 2026-12-24
 links:
-  informed_by: [RFC-001]
+  informed_by: [RFC-001, RFC-002]
   # answers: [QST-001]
   # blocked_by: [QST-002, SPK-001]
   # supersedes: ADR-000
@@ -122,7 +122,7 @@ All cryptographic keys derive from a single high-entropy deployment secret—kee
 1. **House Code Storage, Access Epoch & Brute-Force Protection (`guest_access_policy` singleton row):**
    - A singleton relational row (`id = 1`) stores:
      - `access_epoch` (`BIGINT`, starts at `1`, monotonically incremented on every House Code rotation).
-     - `house_code_hash`: salted **Argon2id** hash (`m=19456 KiB, t=2, p=1`; or `scrypt` if `ADR-001`'s chosen runtime omits native Argon2 bindings) over the canonicalized House Code (`trim`, Unicode NFC, uppercased UTF-8; minimum length `6` characters).
+     - `house_code_hash`: salted **Argon2id** hash (`m=19456 KiB, t=2, p=1`; or `scrypt` if `ADR-001`'s chosen runtime omits native Argon2 bindings) over the canonicalized House Code (`trim`, Unicode NFC, uppercased UTF-8; minimum length `12` characters for a custom code when it is set, per `RFC-002`).
      - `house_code_ciphertext` + `house_code_nonce`: **AES-256-GCM** encryption of the canonical House Code using the `house-code-aead` HKDF subkey—enabling authorized Co-Hosts (`FLW-004`) and `admin` API Clients (`FLW-005`) to **view** the active House Code without ever storing plaintext in the database.
      - `rotated_at` and non-sensitive rotation audit metadata.
    - **Gate Verification & Rate Limiting:** Public House Code entry normalizes input and verifies against `house_code_hash` in constant time (never decrypting `house_code_ciphertext` on the public path). Failed attempts are tracked per client IP in a lightweight relational `rate_limit_buckets` table (surviving restarts with zero Redis) and capped at **`<= 10` failed attempts per `15 minutes` per IP**, returning `429 Too Many Requests` (`Retry-After` header) once exceeded and a non-revealing error message on mismatch (`NFR-001`, `FLW-002`).
