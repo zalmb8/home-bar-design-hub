@@ -756,7 +756,8 @@
       "reverse_links": {
         "affected_by": [
           "REV-005",
-          "REV-009"
+          "REV-009",
+          "RFC-002"
         ],
         "consumed_by": [
           "CMP-002",
@@ -1087,7 +1088,8 @@
       "reverse_links": {
         "affected_by": [
           "REV-005",
-          "REV-009"
+          "REV-009",
+          "RFC-002"
         ],
         "implemented_by": [
           "EPC-002",
@@ -2565,6 +2567,23 @@
           "VER-006"
         ]
       }
+    },
+    "RFC-002": {
+      "id": "RFC-002",
+      "type": "rfc",
+      "title": "Raise the Custom House Code Minimum to 12 Characters",
+      "altitude": "logical",
+      "status": "open",
+      "owner": "@zalmb8",
+      "updated": "2026-12-24",
+      "path": "design/governance/proposals/RFC-002-raise-the-custom-house-code-minimum-to-12-characters.md",
+      "links": {
+        "affects": [
+          "CTR-002",
+          "DOM-002"
+        ]
+      },
+      "reverse_links": {}
     },
     "STR-001": {
       "id": "STR-001",
