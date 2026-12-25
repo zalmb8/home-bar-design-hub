@@ -5,11 +5,11 @@ title: "Guest Access Policy, Display Sessions, and API Tokens"
 altitude: logical
 status: approved
 owner: "@zalmb8"
-updated: 2026-12-19
+updated: 2026-12-24
 links:
   parent: [CMP-001]
   governed_by: [NFR-001, NFR-003, NFR-004, ADR-001, ADR-002, ADR-004]
-  informed_by: [RFC-001]
+  informed_by: [RFC-001, RFC-002]
 ---
 
 # DOM-002: Guest Access Policy, Display Sessions, and API Tokens
@@ -32,7 +32,7 @@ Models the private access-control, device-pairing, and programmatic credential a
 | :--- | :--- | :---: | :--- |
 | `id` | Integer | Yes | Fixed `1` (`CHECK (id = 1)`); enforces single-household singleton row. Bootstrapped idempotently at startup / post-restore (`INSERT ... ON CONFLICT (id) DO NOTHING`) because `guest_access_policy` is excluded from portable backups (`ADR-001` §6). |
 | `accessEpoch` | BigInt | Yes | Starts at `1` on bootstrap; monotonically incremented (`accessEpoch + 1`) atomically on every House Code rotation (`NFR-001`). Read directly from DB (no stale in-memory TTL cache). |
-| `houseCodeHash` | String | Yes | Salted Argon2id (`m=19456 KiB, t=2, p=1`, or `scrypt` fallback per `ADR-002`) over canonicalized House Code (trim, Unicode NFC, uppercased UTF-8, `6..64` chars). Initialized at bootstrap with a CSPRNG unambiguous 8-char code (`XXXX-XXXX`, 32-char alphabet excluding `0, O, 1, I, L`). Used exclusively on public `POST /api/v1/auth/house-code` verification in constant time. |
+| `houseCodeHash` | String | Yes | Salted Argon2id (`m=19456 KiB, t=2, p=1`, or `scrypt` fallback per `ADR-002`) over canonicalized House Code (trim, Unicode NFC, uppercased UTF-8). Custom codes are `12..64` chars when set (`RFC-002`); codes set earlier may be shorter and stay valid until rotated. Initialized at bootstrap with a CSPRNG unambiguous 8-char code (`XXXX-XXXX`, 32-char alphabet excluding `0, O, 1, I, L`). Used exclusively on public `POST /api/v1/auth/house-code` verification in constant time. |
 | `houseCodeCiphertext` | Bytes | Yes | AES-256-GCM ciphertext of canonical House Code encrypted with HKDF-SHA256 `house-code-aead` subkey, enabling Co-Host and `admin` API Client reads (`GET /api/v1/access/house-code`) without storing plaintext (`ADR-002`). |
 | `houseCodeNonce` | Bytes (`12`) | Yes | Unique 96-bit CSPRNG nonce regenerated on every rotation. |
 | `rotatedAt` | Timestamp (UTC) | Yes | Timestamp of most recent House Code initialization or rotation. |
@@ -169,7 +169,7 @@ stateDiagram-v2
 | :--- | :--- | :--- | :--- | :--- |
 | `GuestAccessPolicy` | `[*]` | `Uninitialized` | `freshInstallOrBackupRestore()` | Fresh database after schema migrations or immediately after portable backup restore (`guest_access_policy` is excluded from backups per `ADR-001` §6; `0` rows exist in `guest_access_policy`). |
 | `GuestAccessPolicy` | `Uninitialized` | `Active` | `bootstrapPolicy()` | Idempotent container-startup / post-restore bootstrap (`INSERT ... ON CONFLICT (id) DO NOTHING`) requiring valid `APP_SIGNING_SECRET`. Inserts singleton `id = 1`, `accessEpoch = 1`, `rotatedByActorType = 'bootstrap'`, `rotatedByActorId = null`, `rotatedByLabel = 'System Bootstrap'`, and a CSPRNG unambiguous 8-char House Code (`XXXX-XXXX`) hashed with Argon2id/`scrypt` and encrypted with AES-256-GCM (`house-code-aead`). |
-| `GuestAccessPolicy` | `Active` | `Active` | `rotateHouseCode()` | Caller is `COHOST_BROWSER` or `API_TOKEN (admin)`; `confirmEpochRotation: true` supplied (`409 CONFIRMATION_REQUIRED` otherwise); `houseCode` either omitted/`null` (server generates CSPRNG `XXXX-XXXX`) or `6..64` chars after trim/NFC/uppercase (`422 VALIDATION_ERROR` on whitespace-only or out-of-range strings). Atomically increments `accessEpoch = accessEpoch + 1`, rotates hash/ciphertext/nonce, and invalidates `100%` of prior Guest Passes, Invite Links, and Rolling QR Tokens. |
+| `GuestAccessPolicy` | `Active` | `Active` | `rotateHouseCode()` | Caller is `COHOST_BROWSER` or `API_TOKEN (admin)`; `confirmEpochRotation: true` supplied (`409 CONFIRMATION_REQUIRED` otherwise); `houseCode` either omitted/`null` (server generates CSPRNG `XXXX-XXXX`) or `12..64` chars after trim/NFC/uppercase (`422 VALIDATION_ERROR` on whitespace-only or out-of-range strings). Atomically increments `accessEpoch = accessEpoch + 1`, rotates hash/ciphertext/nonce, and invalidates `100%` of prior Guest Passes, Invite Links, and Rolling QR Tokens. |
 | `DisplayPairingCode` | `[*]` | `Pending` | `createChallenge()` | Client IP within DB rate limit (`<= 10 / 15m`). Generates 8-char unambiguous code + `256-bit` `hb_pair_poll` secret; sets `expiresAt = createdAt + 10m`. |
 | `DisplayPairingCode` | `Pending` | `Approved` | `approvePairing()` | Caller is `COHOST_BROWSER` or `API_TOKEN (admin)`; caller/IP within failure rate limit (`<= 10 / 15m`); atomic `WHERE code_hash = ? AND status = 'pending' AND expires_at > NOW()`. Creates `PromotionDisplaySession` and seals one-time `display_token` in `handoffCiphertext`. |
 | `DisplayPairingCode` | `Approved` | `Claimed` | `claimDisplaySession()` | Valid `hb_pair_poll` matching `pollSecretHash` AND `now < expiresAt` AND within claim-polling rate limit (`<= 30 req/min` per IP / `pollSecret`). Atomically sets `status = 'claimed'`, wipes `handoffCiphertext`/`handoffNonce` to `null`, clears `hb_pair_poll`, and sets persistent `hb_display` cookie. |

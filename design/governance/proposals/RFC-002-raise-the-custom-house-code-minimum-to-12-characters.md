@@ -3,7 +3,7 @@ id: RFC-002
 type: rfc
 title: "Raise the Custom House Code Minimum to 12 Characters"
 altitude: logical
-status: open
+status: accepted
 owner: "@zalmb8"
 updated: 2026-12-24
 links:
@@ -15,7 +15,7 @@ links:
 ## Problem Statement
 `CTR-002` and `DOM-002` let a **Household Co-Host** or an `admin`-scoped **API Client** set a custom **House Code** of `6..64` characters. Wrong guesses are limited per client address (`ADR-004` Section 3.2), but someone who can guess from many addresses gets that limit many times over. Short custom codes are the easiest to guess that way.
 
-The maintainer chose a 12-character minimum in `home-bar` issue #128. The approved documents still say 6, and so does the accepted `ADR-002`.
+The maintainer chose a 12-character minimum in `home-bar` issue #128. When this was proposed, the approved documents and the accepted `ADR-002` still said 6.
 
 ## Proposed Design
 1. **Setting a code:** a custom **House Code** must be `12..64` characters after trimming, NFC normalization and uppercasing. Anything else returns `422 VALIDATION_ERROR`, as today.
