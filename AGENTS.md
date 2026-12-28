@@ -1,7 +1,5 @@
 # AGENTS.md — Project Design Hub Operating Manual
 
-> **DEPRECATED / ARCHIVED:** This design hub is archived read-only. Active documentation now lives in [`zalmb8/home-bar/docs/`](https://github.com/zalmb8/home-bar/tree/main/docs) and ongoing work is tracked via GitHub Issues and `wave-orchestrator`. Do **not** use `epic-orchestrator` or edit this repository.
-
 This repository is a **Docs-as-Code, Spec-Driven Development (SDD)** design hub. Read this file first before reading, reviewing, or modifying anything under `design/`.
 
 ---
